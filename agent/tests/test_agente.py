@@ -37,7 +37,7 @@ def test_cp29_particiones_del_intervalo_de_reporte(minutos, valido):
 # --------------------------------------------------------------------------- utilidades
 class RecolectorFalso:
     def __init__(self):
-        self.t = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
+        self.t = datetime.now(timezone.utc)
 
     def componer_lectura(self):
         self.t += timedelta(minutes=5)

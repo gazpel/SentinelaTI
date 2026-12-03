@@ -168,10 +168,10 @@ p = par("Prototipo, integración de la interfaz y esbozo del plan de pruebas", W
 p = par("SentinelaTI", WD_ALIGN_PARAGRAPH.CENTER, 28, negrita=True)
 p.runs[0].font.color.rgb = MARCA
 par("Plataforma de monitoreo y mantención remota de computadores para equipos de TI", WD_ALIGN_PARAGRAPH.CENTER, 12)
-par("Prototipo v0.5  ·  Documento versión 1.0", WD_ALIGN_PARAGRAPH.CENTER, 10)
+par("Prototipo v0.5  ·  Documento versión 1.1", WD_ALIGN_PARAGRAPH.CENTER, 10)
 for _ in range(7): par()
 for t in ("Integrantes: Felipe Cifuentes, Paula Rivas", "Profesor: Joaquín Macías Cáceres",
-          "Repositorio: https://github.com/gazpel/SentinelaTI (rama feat/l5-prototipo)", "Fecha: 23 de noviembre de 2026"):
+          "Repositorio: https://github.com/gazpel/SentinelaTI (rama main)", "Fecha: 3 de diciembre de 2026"):
     par(t, negrita=True)
 salto()
 
@@ -180,7 +180,9 @@ tabla("Historial de versiones del documento.", ["Versión", "Fecha", "Autor(es)"
     ["1.0", "23-11-2026", "F. Cifuentes, P. Rivas",
      "Primera versión: prototipo funcional (agente, API y panel web) que implementa 12 de los 18 RF, interfaz integrada a partir "
      "de los wireframes del L4, trazabilidad diseño → código, esbozo del plan de pruebas con 33 casos basados en requerimientos "
-     "y particiones de equivalencia sobre cuatro entradas, y guía para continuar el desarrollo en el L6."]],
+     "y particiones de equivalencia sobre cuatro entradas, y guía para continuar el desarrollo en el L6."],
+    ["1.1", "03-12-2026", "F. Cifuentes, P. Rivas",
+     "Corrige la composición de los RF implementados (8 Must, 3 Should y 1 Could, no 8 Must y 4 Should), quita marcas de formato que se imprimían como asteriscos e indica que el código ya está integrado en la rama main."]],
     [1.6, 2.2, 3.2, 9.0])
 par("Índice", tam=16, negrita=True)
 indice()
@@ -195,13 +197,13 @@ par("Este documento acompaña la entrega del Laboratorio 5. Describe la porción
     "El código fuente está en el repositorio del proyecto; este documento no lo repite, sino que indica dónde está cada pieza.")
 h(2, "1.2 Relación con los laboratorios anteriores")
 vinetas([
-    "**L1** fijó el stack (agente Python, FastAPI, PostgreSQL y React) y la priorización MoSCoW: el prototipo cubre los *Must* y parte de los *Should*.",
+    "**L1** fijó el stack (agente Python, FastAPI, PostgreSQL y React) y la priorización MoSCoW: el prototipo cubre todos los Must, parte de los Should y uno de los Could (el formateo simulado).",
     "**L2 (ERS v1.0)** define los RF01–RF18 y RNF01–RNF12 con sus criterios de aceptación. Los casos de prueba de la sección 6 usan esos criterios como resultado esperado.",
     "**L3 y L4** definen las clases, las secuencias de CU02 y CU07, las decisiones D1–D12 y los wireframes W1–W3. La sección 4 muestra dónde quedó cada elemento en el código.",
 ])
 h(2, "1.3 Convenciones")
 vinetas([
-    "El diseño usa nombres en *camelCase* (por ejemplo `registrarOrden()`); el código Python usa *snake_case* (`registrar_orden()`) por convención del lenguaje (PEP 8). La correspondencia es directa y se verificó con un script (sección 4.2).",
+    "El diseño usa nombres en camelCase (por ejemplo `registrarOrden()`); el código Python usa snake_case (`registrar_orden()`) por convención del lenguaje (PEP 8). La correspondencia es directa y se verificó con un script (sección 4.2).",
     "Las rutas de archivos son relativas a la raíz del repositorio. Las pruebas automatizadas se citan como `archivo::función`.",
     "«Modo seguro» es la ejecución del agente que registra un reinicio o apagado sin aplicarlo al equipo (sección 3.4).",
 ])
@@ -233,7 +235,7 @@ tabla("Estado de los requerimientos funcionales en el prototipo.", ["RF", "Reque
     ["RF17", "Inicio de sesión obligatorio", "Must", "Implementado", "JWT de 8 h; bloqueo de 15 min tras 5 intentos fallidos."],
     ["RF18", "Consulta de la bitácora con filtros", "Should", "Implementado", "Por equipo, usuario, tipo de acción y rango de fechas."],
 ], [1.2, 4.3, 1.5, 2.2, 6.8])
-par("En resumen: **12 RF implementados** (los 8 *Must* y 4 *Should*), **2 parciales** (RF03 y RF15) y **4 pendientes** para el L6 (RF04, RF09, RF10 y RF12).")
+par("En resumen: **12 RF implementados** (los 8 Must, 3 Should —RF07, RF16 y RF18— y 1 Could, RF11), **2 parciales** (RF03 y RF15) y **4 pendientes** para el L6 (RF04, RF09, RF10 y RF12).")
 h(2, "2.2 Criterio de selección")
 vinetas([
     "**Representatividad:** la porción toca las cuatro capas del servidor, el agente y el panel, y ejercita las dos secuencias refinadas en el L4 (CU02 y CU07).",
@@ -342,7 +344,7 @@ tabla("Clases del L4 y su ubicación en el código.", ["Clase del L4", "Ubicaci�
     ["DesenlaceAviso, DatosEquipo, ResultadoEjecucion", "`modelo.py` (agente), `acciones.py`, `servicio_enrolamiento.py`", I],
 ], [7.0, 6.4, 2.6])
 h(2, "4.2 Mensajes de las secuencias refinadas")
-par("Se comprobó con un script que **cada mensaje** de los diagramas `secuencia_cu02_l4_*` y `secuencia_cu07_l4_*` existe como método en la clase que lo recibe (convertido a *snake_case*). El resultado fue que no falta ninguno. La Tabla 8 muestra el recorrido de CU07, que es el flujo central de la demostración.")
+par("Se comprobó con un script que **cada mensaje** de los diagramas `secuencia_cu02_l4_*` y `secuencia_cu07_l4_*` existe como método en la clase que lo recibe (convertido a snake_case). El resultado fue que no falta ninguno. La Tabla 8 muestra el recorrido de CU07, que es el flujo central de la demostración.")
 tabla("Recorrido de CU07 en el código.", ["Paso de la secuencia (L4)", "Método en el código"], [
     ["crearComando(s, e, ReiniciarApagar, p)", "`ServicioAcciones.crear_comando()`"],
     ["autorizar(s, OrdenarAccion)", "`ServicioAutenticacion.autorizar()` con `TipoAccion.permiso_requerido()`"],
@@ -597,7 +599,7 @@ tabla("Exigencias del enunciado y dónde se cumplen.", ["Exigencia del enunciado
     ["Prototipo funcional con una porción representativa del alcance", "Sección 2 (12 RF de punta a punta) y repositorio (`backend/`, `agent/`, `frontend/`)."],
     ["Coherente con el diseño arquitectónico y de clases del L4", "Sección 4: clases, mensajes de secuencia y decisiones D1–D12 ubicados en el código; ajustes documentados."],
     ["Interfaz integrada coherente con el wireframe del L4", "Sección 5: correspondencia W1–W3 y 11 capturas del prototipo."],
-    ["Código en el repositorio del proyecto", "https://github.com/gazpel/SentinelaTI, rama `feat/l5-prototipo`."],
+    ["Código en el repositorio del proyecto", "https://github.com/gazpel/SentinelaTI, rama `main` (integrado mediante el PR #1, revisado y aprobado por la otra integrante, RNF10)."],
     ["Al menos un caso de prueba basado en requerimientos por RF implementado", "Tablas 13 y 14: 33 casos que cubren los 12 RF implementados."],
     ["Particiones de equivalencia con casos límite sobre al menos una entrada", "Sección 6.3: cuatro entradas con sus particiones y valores límite, más las reglas temporales."],
     ["Manejo de errores y casos borde (rúbrica, nivel destacado)", "Secciones 3.3 y 5.4, y los casos límite de la sección 6.3."],

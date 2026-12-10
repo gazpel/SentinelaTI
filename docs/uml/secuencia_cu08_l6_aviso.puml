@@ -19,32 +19,32 @@ autonumber "<b>0"
 
 AG -> NOT : mostrarAviso(o)
 activate NOT
-alt no hay una sesión de usuario abierta (CU08 1a)
+alt sin sesión de usuario abierta (CU08 1a)
   NOT --> AG : SinSesionAbierta
 else hay sesión
-  NOT -> PV : presentar(titulo, 300, permitirPosponer = true)
+  NOT -> PV : presentar(titulo, 300,\npermitirPosponer = true)
   activate PV
-  PV -> VW : python -m sentinela_agente.ventana_aviso titulo 300
-  VW -> U : wireframe W3: acción, cuenta regresiva,\n«Ejecutar ahora» y «Posponer 30 minutos»
-  alt el usuario pulsa «Ejecutar ahora»
+  PV -> VW : inicia el proceso:\nventana_aviso titulo 300
+  VW -> U : W3: acción, cuenta\nregresiva y dos botones
+  alt pulsa «Ejecutar ahora»
     U -> VW : Ejecutar ahora
     VW --> PV : EjecutarAhora
   else termina la cuenta regresiva
     VW --> PV : CuentaTerminada
-  else el usuario pulsa «Posponer 30 minutos» (CU08 2a)
+  else pulsa «Posponer 30 minutos» (CU08 2a)
     U -> VW : Posponer 30 minutos
     VW --> PV : Pospuesto
   end
   PV --> NOT : desenlace
   deactivate PV
   opt desenlace = Pospuesto
-    NOT -> NOT : esperar(segundosPosposicion = 1800)
-    NOT -> PV : presentar(titulo, 300, permitirPosponer = false)
+    NOT -> NOT : esperar(1800 s)
+    NOT -> PV : presentar(titulo, 300,\npermitirPosponer = false)
     activate PV
     PV -> VW : ... titulo 300 --sin-posponer
-    VW -> U : W3 con «Ya se pospuso una vez» deshabilitado
+    VW -> U : W3 con «Ya se pospuso\nuna vez» deshabilitado
     VW --> PV : EjecutarAhora | CuentaTerminada
-    PV --> NOT : (se ignora: el desenlace es Pospuesto)
+    PV --> NOT : (se ignora: queda\nel desenlace Pospuesto)
     deactivate PV
   end
   NOT --> AG : desenlace : DesenlaceAviso
@@ -55,8 +55,10 @@ AG -> SA : registrarResultado(token, o.idComando, r)\n[r.desenlaceAviso = desenl
 SA -> SA : c.registrarAviso(desenlace)
 
 note over PV, VW
-  Si la ventana no puede mostrarse, presentar()
-  espera el resto de la cuenta regresiva y devuelve
-  CuentaTerminada: la acción nunca se adelanta.
+  Si la ventana no puede mostrarse,
+  presentar() espera el resto de la
+  cuenta regresiva y devuelve
+  CuentaTerminada: la acción nunca
+  se adelanta.
 end note
 @enduml

@@ -54,7 +54,7 @@ def runs(p, texto, tam=None):
         if trozo.startswith("**"):
             r = p.add_run(trozo[2:-2]); r.bold = True
         elif trozo.startswith("`"):
-            r = p.add_run(trozo[1:-1]); r.font.name = "Consolas"; r.font.size = Pt(8.5 if tam and tam < 10 else 9)
+            r = p.add_run(trozo[1:-1]); r.font.name = "Consolas"; r.font.size = Pt(tam - 0.5 if tam and tam < 10 else 9)
             r._element.rPr.rFonts.set(qn("w:eastAsia"), "Consolas")
         else:
             r = p.add_run(trozo)
@@ -115,6 +115,7 @@ def tabla(titulo, encabezados, filas, anchos=None, tam=8.5, colorear=()):
     r = cap.add_run(f"Tabla {n_tabla}. {titulo}"); r.bold = True; r.font.size = Pt(9)
     cap.paragraph_format.keep_with_next = True
     t = d.add_table(rows=1, cols=len(encabezados)); t.style = "Table Grid"; t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    t.autofit = False
     for i, e in enumerate(encabezados):
         c = t.rows[0].cells[i]; c.text = ""; sombrear(c)
         rr = c.paragraphs[0].add_run(e); rr.bold = True; rr.font.size = Pt(tam)
@@ -123,12 +124,15 @@ def tabla(titulo, encabezados, filas, anchos=None, tam=8.5, colorear=()):
         celdas = t.add_row().cells
         for i, valor in enumerate(fila):
             celdas[i].text = ""
+            celdas[i].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.LEFT
             runs(celdas[i].paragraphs[0], str(valor), tam)
             if i in colorear:
                 clave = str(valor).split(" ")[0].split("(")[0].strip()
                 if clave in COLOR_RESULTADO:
                     sombrear(celdas[i], COLOR_RESULTADO[clave])
     if anchos:
+        for i, a in enumerate(anchos):
+            t.columns[i].width = Cm(a)
         for fila in t.rows:
             for i, a in enumerate(anchos):
                 fila.cells[i].width = Cm(a)
@@ -136,7 +140,8 @@ def tabla(titulo, encabezados, filas, anchos=None, tam=8.5, colorear=()):
     return n_tabla
 
 
-def figura(ruta: Path, titulo, ancho=15.5):
+def figura(ruta: Path, titulo, ancho=None):
+    """Sin ancho, la imagen ocupa el máximo que cabe en la página (15,9 × 23,2 cm): así la letra de los diagramas queda ≥ 7 pt."""
     global n_figura
     n_figura += 1
     if not ruta.exists():
@@ -148,6 +153,10 @@ def figura(ruta: Path, titulo, ancho=15.5):
         return n_figura
     p = d.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.keep_with_next = True
+    if ancho is None:
+        from PIL import Image
+        w, h_px = Image.open(ruta).size
+        ancho = min(15.9, 23.2 * w / h_px)
     p.add_run().add_picture(str(ruta), width=Cm(ancho))
     cap = d.add_paragraph(); cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r = cap.add_run(f"Figura {n_figura}. {titulo}"); r.italic = True; r.font.size = Pt(9)
@@ -529,15 +538,15 @@ par("Los 11 casos de uso del L2 se modelaron en el L3 (Figura 1 de la sección 4
 # ============================================================================ 4. Modelo y diseño
 h(1, "4. Modelo, arquitectura y diseño")
 h(2, "4.1 Casos de uso")
-F_CU = figura(UML / "casos_de_uso.png", "Diagrama de casos de uso (L3).", 14.5)
+F_CU = figura(UML / "casos_de_uso_l6.png", "Diagrama de casos de uso (L3), en disposición vertical.")
 h(2, "4.2 Arquitectura lógica")
 par("El servidor sigue una arquitectura en cuatro capas (presentación, aplicación, dominio e infraestructura) y el agente es un "
     "componente separado que solo habla con el servidor por HTTPS y siempre inicia la comunicación (D2). Las dependencias "
     "apuntan hacia el dominio: los servicios de aplicación usan contratos de repositorio definidos en el dominio, y la "
     "infraestructura los implementa con SQLAlchemy (patrón Repositorio).")
-figura(UML / "arquitectura_componentes.png", "Vista de componentes (L4).", 15.5)
+figura(UML / "arquitectura_componentes.png", "Vista de componentes (L4).")
 h(2, "4.3 Arquitectura física")
-F_DESP = figura(UML / "arquitectura_despliegue_l6.png", "Vista de despliegue final (L6): el agente como servicio, el aviso y el ícono en la sesión del usuario.", 16)
+F_DESP = figura(UML / "arquitectura_despliegue_l6.png", "Vista de despliegue final (L6): el agente como servicio, el aviso y el ícono en la sesión del usuario.")
 h(2, "4.4 Decisiones de diseño y su verificación")
 par("El L4 justificó doce decisiones de diseño por los RNF que atienden y definió cómo se verificaría cada una. La última columna "
     "indica con qué prueba de este laboratorio se verificó.")
@@ -557,19 +566,35 @@ tabla("Decisiones de diseño del L4 y su verificación en el L6.", ["Decisión",
 ], [5.0, 2.0, 7.0, 2.0], colorear=(3,))
 h(2, "4.5 Modelo de clases final")
 par("Los diagramas siguientes reemplazan a los del L4 y reflejan el código entregado; se generaron a partir de él y se revisaron "
-    "con un script que compara clases, atributos y operaciones con el código (sección 7.6). El dominio se presenta en tres partes.")
-F_USU = figura(UML / "clases_dominio_l6_usuarios.png", "Dominio final (1/3): seguridad, usuarios, auditoría y enumeraciones.", 16)
-F_MON = figura(UML / "clases_dominio_l6_monitoreo.png", "Dominio final (2/3): monitoreo del parque, con el inventario y el estado de las actualizaciones.", 15.5)
-F_ACC = figura(UML / "clases_dominio_l6_acciones.png", "Dominio final (3/3): acciones remotas, catálogo de aplicaciones y aviso al usuario.", 15.5)
-F_APL = figura(UML / "clases_aplicacion_l6.png", "Servicios de aplicación finales y sus dependencias.", 16)
-F_PER = figura(UML / "clases_persistencia_l6.png", "Contratos de persistencia (dominio) e implementaciones SQL (infraestructura).", 16)
-F_AGE = figura(UML / "clases_agente_l6.png", "Clases finales del agente.", 16)
+    "con un script que compara clases, atributos y operaciones con el código (sección 7.6). El dominio se presenta en cuatro partes y el agente en dos.")
+F_USU = figura(UML / "clases_dominio_l6_usuarios.png", "Dominio final (1/4): seguridad, usuarios y auditoría.")
+F_ENU = figura(UML / "clases_dominio_l6_enumeraciones.png", "Dominio final (2/4): enumeraciones.")
+F_MON = figura(UML / "clases_dominio_l6_monitoreo.png", "Dominio final (3/4): monitoreo del parque, con el inventario y el estado de las actualizaciones.")
+par("En el monitoreo, cada lectura es única por equipo y marca de tiempo (AJ8), «superar» un umbral es ser estrictamente "
+    "mayor (AJ9) y el inventario y el estado del SO se actualizan en sitio, ignorando un reporte más antiguo que el vigente (AJ14).")
+F_ACC = figura(UML / "clases_dominio_l6_acciones.png", "Dominio final (4/4): acciones remotas, catálogo de aplicaciones y aviso al usuario.")
+par("Las cinco subclases de Comando comparten una tabla (herencia de tabla única). La actualización del SO (RF10) y el escritorio "
+    "remoto (RF12) son simulados; una sesión remota aceptada deja el comando Entregado hasta que el técnico la termina (AJ15).")
+F_APL = figura(UML / "clases_aplicacion_l6.png", "Servicios de aplicación finales y las dependencias entre ellos.")
+T_DEP = tabla("Contratos de repositorio que usa cada servicio de aplicación (dependencias del diagrama anterior hacia la persistencia).",
+      ["Servicio", "Repositorios"], [
+    ["ParqueComputacional", "EquipoRepository, LecturaRepository, AlertaRepository"],
+    ["ServicioAcciones", "ComandoRepository, EquipoRepository, CatalogoRepository"],
+    ["ServicioRecepcionDatos", "EquipoRepository, LecturaRepository, ConfiguracionRepository"],
+    ["ServicioAutenticacion · ServicioUsuarios", "UsuarioRepository"],
+    ["ServicioConfiguracion · GestorAlertas", "ConfiguracionRepository (y AlertaRepository en GestorAlertas)"],
+    ["ServicioEnrolamiento · ServicioDisponibilidad", "EquipoRepository"],
+    ["BitacoraAuditoria", "BitacoraRepository"],
+], [6.0, 10.0])
+F_PER = figura(UML / "clases_persistencia_l6.png", "Contratos de persistencia (dominio) e implementaciones SQL (infraestructura).")
+F_AGE = figura(UML / "clases_agente_l6.png", "Agente final (1/2): recolección y comunicación.")
+F_AGE2 = figura(UML / "clases_agente_l6_ordenes.png", "Agente final (2/2): órdenes remotas y aviso al usuario (patrón Estrategia en ejecutores y presentadores).")
 h(2, "4.6 Comportamiento: secuencias")
 par("Las secuencias de CU07 del L4 (orden y ejecución) siguen vigentes y se verifican de punta a punta con IT-02 y ST-02. El L6 agrega "
     "la secuencia de CU08, que modela el aviso con posposición única de RF15 y su ejecución en un proceso propio (ajuste AJ11).")
-figura(UML / "secuencia_cu07_l4_orden.png", "CU07, parte 1: la orden, su autorización y su registro previo en la bitácora (L4).", 15.5)
-figura(UML / "secuencia_cu07_l4_ejecucion.png", "CU07, parte 2: entrega y ejecución en el equipo (L4).", 15.5)
-F_CU08 = figura(UML / "secuencia_cu08_l6_aviso.png", "CU08 (L6): aviso al usuario con cuenta regresiva y posposición única.", 15.5)
+figura(UML / "secuencia_cu07_l4_orden.png", "CU07, parte 1: la orden, su autorización y su registro previo en la bitácora (L4).")
+figura(UML / "secuencia_cu07_l4_ejecucion.png", "CU07, parte 2: entrega y ejecución en el equipo (L4).")
+F_CU08 = figura(UML / "secuencia_cu08_l6_aviso.png", "CU08 (L6): aviso al usuario con cuenta regresiva y posposición única.")
 h(2, "4.7 Patrones de diseño")
 tabla("Patrones aplicados y dónde se ven.", ["Patrón", "Dónde", "Qué resuelve"], [
     ["Arquitectura en capas", "Servidor (`presentacion`, `aplicacion`, `dominio`, `infraestructura`)", "Separa HTTP, casos de uso, reglas e implementación de la persistencia."],
@@ -583,20 +608,20 @@ h(2, "4.8 Ajustes al diseño")
 par("Los ajustes AJ1–AJ10 surgieron al implementar el L5; AJ11–AJ15, al implementar y probar el L6. Todos están reflejados en los "
     "diagramas de la sección 4.5.")
 tabla("Ajustes al diseño del L4 y su reflejo en los diagramas finales.", ["ID", "Ajuste", "Motivo", "Figura"], [
-    ["AJ1", "Entidades con el mapeo declarativo de SQLAlchemy.", "Evita dos modelos paralelos.", f"Notas en Fig. {F_MON} y {F_ACC}"],
+    ["AJ1", "Entidades con el mapeo declarativo de SQLAlchemy.", "Evita dos modelos paralelos.", f"Fig. {F_USU}–{F_ACC}"],
     ["AJ2", "*RepositoryPg → *RepositorySql.", "Misma implementación para PostgreSQL y SQLite.", f"Fig. {F_PER}"],
-    ["AJ3", "SQLite en desarrollo y pruebas.", "Cambia solo `SENTINELA_BD_URL`.", f"Fig. {F_DESP} (nota)"],
+    ["AJ3", "SQLite en desarrollo y pruebas.", "Cambia solo `SENTINELA_BD_URL`.", f"Fig. {F_DESP}"],
     ["AJ4", "ParqueComputacional como servicio de consulta.", "Hay un solo parque.", f"Fig. {F_APL}"],
-    ["AJ5", "Valor `Denegado` en EstadoComando.", "Registrar intentos sin permiso.", f"Fig. {F_USU}"],
+    ["AJ5", "Valor `Denegado` en EstadoComando.", "Registrar intentos sin permiso.", f"Fig. {F_ENU}"],
     ["AJ6", "La sesión vive en el JWT, no en la base.", "Validar la firma evita una consulta por petición.", f"Fig. {F_USU}"],
     ["AJ7", "La bitácora copia nombres y no tiene clave foránea al comando.", "Legible aunque cambien los datos (RNF12, D11).", f"Fig. {F_USU}"],
     ["AJ8", "Lectura única por (equipo, marca de tiempo).", "Sin duplicados al reenviar (RNF04).", f"Fig. {F_MON}"],
     ["AJ9", "«Superar» el umbral es estrictamente mayor.", "Lectura literal de RF16 (CP-21).", f"Fig. {F_MON}"],
-    ["AJ10", "Operaciones de repositorio adicionales.", "Las necesitan los servicios.", f"Fig. {F_PER}"],
-    ["AJ11", "El aviso W3 corre en un proceso propio con controles nativos.", "DEF-03 y DEF-04.", f"Fig. {F_AGE} y {F_CU08}"],
-    ["AJ12", "PresentadorAviso (Estrategia): ventana, mensaje de servicio o consola.", "El servicio corre en la sesión 0, sin escritorio.", f"Fig. {F_AGE}"],
+    ["AJ10", "Operaciones de repositorio adicionales.", "Las necesitan los servicios.", f"Fig. {F_PER}, Tabla {T_DEP}"],
+    ["AJ11", "El aviso W3 corre en un proceso propio con controles nativos.", "DEF-03 y DEF-04.", f"Fig. {F_AGE2} y {F_CU08}"],
+    ["AJ12", "PresentadorAviso (Estrategia): ventana, mensaje de servicio o consola.", "El servicio corre en la sesión 0, sin escritorio.", f"Fig. {F_AGE2}"],
     ["AJ13", "El token del agente se valida en la capa de presentación antes del cuerpo.", "DEF-05 (RNF01).", "—"],
-    ["AJ14", "Inventario y estado del SO se actualizan en sitio.", "DEF-02.", f"Fig. {F_MON} (nota)"],
+    ["AJ14", "Inventario y estado del SO se actualizan en sitio.", "DEF-02.", f"Fig. {F_MON}"],
     ["AJ15", "Una sesión remota deja el comando Entregado hasta que el técnico la termina.", "RF12 registra inicio y fin.", f"Fig. {F_ACC}"],
 ], [1.2, 6.4, 5.6, 2.8])
 
@@ -656,13 +681,13 @@ par("La API no expone métodos de edición ni de borrado sobre la bitácora (RNF
 h(2, "5.5 Interfaz")
 par("Las pantallas del panel siguen los wireframes W1 y W2 del L4; las del L6 agregan el inventario, el estado de las actualizaciones, "
     "la instalación desde el catálogo y la sesión remota. El aviso al usuario final (W3) es una ventana del agente.")
-figura(DOCS / "L6/capturas/panel_parque_200.jpg", "Parque con 200 equipos (W1): críticos primero y resumen por estado (RF05, RNF06, RNF08).", 15.5)
-figura(DOCS / "L6/capturas/panel_detalle_acciones.jpg", "Detalle de un equipo (W2) con las cinco acciones habilitadas (RF06, RF08–RF12).", 15.5)
-figura(DOCS / "L6/capturas/panel_inventario_actualizaciones.jpg", "Inventario con búsqueda, estado de las actualizaciones y órdenes con el desenlace del aviso (RF03, RF04, RF15).", 15.5)
-figura(DOCS / "L6/capturas/panel_instalar_aplicacion.jpg", "Instalación desde el catálogo aprobado: avisa si la aplicación ya está instalada (RF09).", 15.5)
-figura(DOCS / "L6/capturas/panel_bitacora.jpg", "Bitácora: una entrada por orden, con filtros y sin edición (RF14, RF18, RNF12).", 15.5)
-F_W3A = figura(DOCS / "L6/evidencia/w3_aviso_reinicio.png", "Aviso W3 en el equipo real durante ST-02: cuenta regresiva y posposición disponible (RF15).", 9)
-F_W3B = figura(DOCS / "L6/evidencia/w3_aviso_tras_posponer.png", "El mismo aviso 30 minutos después (8 s en la prueba): «Posponer» ya no está disponible.", 9)
+figura(DOCS / "L6/capturas/panel_parque_200.jpg", "Parque con 200 equipos (W1): críticos primero y resumen por estado (RF05, RNF06, RNF08).", 15.9)
+figura(DOCS / "L6/capturas/panel_detalle_acciones.jpg", "Detalle de un equipo (W2) con las cinco acciones habilitadas (RF06, RF08–RF12).", 15.9)
+figura(DOCS / "L6/capturas/panel_inventario_actualizaciones.jpg", "Inventario con búsqueda, estado de las actualizaciones y órdenes con el desenlace del aviso (RF03, RF04, RF15).", 15.9)
+figura(DOCS / "L6/capturas/panel_instalar_aplicacion.jpg", "Instalación desde el catálogo aprobado: avisa si la aplicación ya está instalada (RF09).", 15.9)
+figura(DOCS / "L6/capturas/panel_bitacora.jpg", "Bitácora: una entrada por orden, con filtros y sin edición (RF14, RF18, RNF12).", 15.9)
+F_W3A = figura(DOCS / "L6/evidencia/w3_aviso_reinicio.png", "Aviso W3 en el equipo real durante ST-02: cuenta regresiva y posposición disponible (RF15).", 10.5)
+F_W3B = figura(DOCS / "L6/evidencia/w3_aviso_tras_posponer.png", "El mismo aviso 30 minutos después (8 s en la prueba): «Posponer» ya no está disponible.", 10.5)
 h(2, "5.6 Cómo ejecutar el sistema")
 par("Los README de `backend/`, `agent/` y `frontend/` explican la instalación y la configuración de cada pieza. En resumen:")
 vinetas([
@@ -777,7 +802,7 @@ tabla("Resultado de las pruebas de sistema en el equipo real.", ["ID", "Req.", "
       [[r["id"], r["requisitos"], r["descripcion"], r["obtenido"], "Aprobada" if r["aprobada"] else "Fallida"] for r in SISTEMA],
       [1.3, 1.9, 4.2, 6.9, 1.7], tam=7.5, colorear=(4,))
 h(2, "7.3 Consumo del agente (RNF03)")
-figura(DOCS / "L6/img/rnf03_consumo.png", f"Consumo del agente durante 60 minutos (ST-09). Los picos de RAM son los procesos de PowerShell del ciclo diario; el promedio queda en {num(ST_MEDIO['ram_promedio_mb'])} MB.", 16)
+figura(DOCS / "L6/img/rnf03_consumo.png", f"Consumo del agente durante 60 minutos (ST-09). Los picos de RAM son los procesos de PowerShell del ciclo diario; el promedio queda en {num(ST_MEDIO['ram_promedio_mb'])} MB.", 15.9)
 h(2, "7.4 Registro de defectos")
 par("Todo resultado distinto del esperado se registró como defecto con su severidad (Crítica: el sistema no cumple su función "
     "principal; Alta: un requerimiento falla o el agente se detiene; Media: falla parcial o en un criterio de verificación; Baja: "
@@ -853,7 +878,7 @@ for rf in RF:
                   res if rf not in SIMULADOS else f"{res} (simulado)"])
 tabla("Matriz de trazabilidad de los RF: caso de uso → diseño → código → pruebas → resultado.",
       ["RF", "CU", "Clases (diseño)", "Código", "Pruebas", "Prior.", "Resultado"], filas,
-      [1.1, 1.4, 3.6, 3.6, 3.6, 1.3, 1.6], tam=7, colorear=(5, 6))
+      [1.1, 1.3, 3.4, 3.8, 3.9, 1.3, 1.6], tam=7, colorear=(5, 6))
 h(2, "8.2 Requerimientos no funcionales")
 DISENO_RNF = {"RNF01": "D1; TLS, token por agente con hash, JWT", "RNF02": "D3; servicio LocalSystem, DPAPI", "RNF03": "D4; recolección acotada",
               "RNF04": "D5; ColaLocalLecturas, AJ8", "RNF05": "D4; esquemas cerrados (sin campos extra)", "RNF06": "D6; severidad y tarjetas en W1",
@@ -877,7 +902,7 @@ numeros([
     "**Problema (L1):** las acciones remotas interrumpen al trabajador; el análisis socio-técnico identificó el rechazo a una herramienta percibida como invasiva.",
     "**Requerimiento (L2):** RF15 exige un aviso de 5 minutos con la acción y la posibilidad de posponer una sola vez 30 minutos; lo realiza CU08, incluido por CU07.",
     "**Modelo (L3–L4):** AvisoUsuario en el dominio, NotificadorUsuario en el agente y el wireframe W3; la decisión D10 pide lenguaje simple.",
-    f"**Diseño final (L6):** AJ11 y AJ12 llevan el aviso a un proceso propio con un PresentadorAviso intercambiable (Figuras {F_AGE} y {F_CU08}).",
+    f"**Diseño final (L6):** AJ11 y AJ12 llevan el aviso a un proceso propio con un PresentadorAviso intercambiable (Figuras {F_AGE2} y {F_CU08}).",
     "**Código:** `agent/sentinela_agente/notificador.py`, `ventana_aviso.py` y `backend/app/dominio/acciones.py::registrar_aviso`.",
     "**Pruebas:** CP-45, CP-47, CP-54 y CP-55 (unitarias), IT-02 (integración), ST-02 y ST-03 (sistema).",
     f"**Evidencia:** las pruebas de sistema encontraron DEF-03 y DEF-04; tras corregirlos, ST-02 y ST-03 se aprobaron, y las Figuras {F_W3A} y {F_W3B} muestran el aviso real en el equipo.",

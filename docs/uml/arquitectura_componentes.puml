@@ -7,8 +7,8 @@ skinparam defaultFontName Calibri
 skinparam defaultFontSize 11
 skinparam ArrowColor #333333
 skinparam ArrowFontSize 10
-skinparam nodesep 30
-skinparam ranksep 40
+skinparam nodesep 20
+skinparam ranksep 28
 skinparam componentStyle uml2
 skinparam component {
   BackgroundColor #EAF4F5

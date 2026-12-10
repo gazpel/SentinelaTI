@@ -2,10 +2,11 @@
 ' SentinelaTI - Servicios de aplicación finales (L6). Refleja backend/app/aplicacion/
 ' Render: java -jar plantuml.jar -graphvizdot <ruta>/dot.exe -tpng clases_aplicacion_l6.puml
 !include estilo_clases_l4.iuml
-skinparam ranksep 60
+skinparam ranksep 40
+skinparam nodesep 10
 left to right direction
 
-title Servicios de aplicación finales (L6) y sus dependencias
+title Servicios de aplicación finales (L6) y dependencias entre ellos
 
 package "Capa de aplicación" {
   class ParqueComputacional <<modificada>> {
@@ -71,16 +72,6 @@ package "Capa de aplicación" {
   }
 }
 
-package "Contratos de persistencia (dominio)" {
-  interface UsuarioRepository
-  interface ConfiguracionRepository
-  interface EquipoRepository
-  interface LecturaRepository
-  interface AlertaRepository
-  interface ComandoRepository
-  interface BitacoraRepository
-  interface CatalogoRepository <<nueva>>
-}
 
 ParqueComputacional ..> ServicioAutenticacion
 ServicioUsuarios ..> ServicioAutenticacion
@@ -93,23 +84,6 @@ ServicioRecepcionDatos ..> GestorAlertas : evaluar
 ServicioDisponibilidad ..> GestorAlertas : registrarDesconexion
 ServicioAcciones ..> BitacoraAuditoria
 
-ParqueComputacional ..> EquipoRepository
-ParqueComputacional ..> LecturaRepository
-ParqueComputacional ..> AlertaRepository
-ServicioAcciones ..> EquipoRepository
-ServicioRecepcionDatos ..> ConfiguracionRepository
-ServicioAutenticacion ..> UsuarioRepository
-ServicioUsuarios ..> UsuarioRepository
-ServicioConfiguracion ..> ConfiguracionRepository
-GestorAlertas ..> ConfiguracionRepository
-ServicioEnrolamiento ..> EquipoRepository
-ServicioRecepcionDatos ..> EquipoRepository
-ServicioDisponibilidad ..> EquipoRepository
-ServicioRecepcionDatos ..> LecturaRepository
-GestorAlertas ..> AlertaRepository
-ServicioAcciones ..> ComandoRepository
-ServicioAcciones ..> CatalogoRepository
-BitacoraAuditoria ..> BitacoraRepository
 
 note top of ParqueComputacional
   AJ4: objeto de consulta de la capa de

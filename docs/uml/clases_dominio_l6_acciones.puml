@@ -2,6 +2,8 @@
 ' SentinelaTI - Dominio final (L6), parte 3: acciones remotas. Refleja backend/app/dominio/acciones.py
 ' Render: java -jar plantuml.jar -graphvizdot <ruta>/dot.exe -tpng clases_dominio_l6_acciones.puml
 !include estilo_clases_l4.iuml
+skinparam nodesep 8
+skinparam ranksep 24
 
 title Dominio final (L6) — acciones remotas
 
@@ -71,12 +73,13 @@ package "Acciones remotas" {
   }
 
   Comando <|-- ComandoReinicioApagado
-  Comando <|-- ComandoFormateo
+  Comando <|--- ComandoFormateo
   Comando <|-- ComandoInstalacionApp
   Comando <|-- ComandoActualizacionSO
-  Comando <|-- ComandoEscritorioRemoto
+  Comando <|--- ComandoEscritorioRemoto
   Comando .left.> OrdenComando : <<create>>
-  Comando ..> ResultadoEjecucion
+  Comando .right.> ResultadoEjecucion
+  AvisoUsuario -[hidden]- ResultadoEjecucion
   Comando "1" *-right- "0..1" AvisoUsuario : muestra >
   ComandoInstalacionApp "0..*" --> "1" AplicacionAprobada : instala >
   CatalogoAplicaciones "1" o-- "0..*" AplicacionAprobada : agrupa >
@@ -87,17 +90,4 @@ class "Equipo" as EquipoRef <<ref>>
 UsuarioRef "1" -- "0..*" Comando : ordena >
 EquipoRef "1" -- "0..*" Comando : recibe >
 
-note bottom of ComandoEscritorioRemoto
-  RF12 (simulado): un resultado exitoso abre
-  la sesión (inicioSesion) y el comando queda
-  Entregado hasta que el técnico la termina.
-end note
-note bottom of ComandoActualizacionSO
-  RF10 (simulado) e interrumpeUso = true:
-  pasa por el aviso al usuario (RF15).
-end note
-note top of Comando
-  Herencia de tabla única: las subclases
-  comparten la tabla «comandos» (AJ1).
-end note
 @enduml

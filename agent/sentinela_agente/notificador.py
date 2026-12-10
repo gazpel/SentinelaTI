@@ -9,8 +9,8 @@ de usuario abierta, el aviso se omite (CU08 1a).
 La lógica del aviso (este módulo) no depende de cómo se muestra. El «cómo» es un
 PresentadorAviso intercambiable (patrón Estrategia, igual que los ejecutores):
 
-* ``PresentadorVentana``: la ventana del wireframe W3 (tkinter), cuando el
-  agente corre en la sesión del usuario.
+* ``PresentadorVentana``: la ventana del wireframe W3 (controles nativos de
+  Windows, en un proceso propio: ventana_aviso.py), cuando el agente corre en la sesión del usuario.
 * ``PresentadorMensajeWTS``: cuando el agente corre como servicio de Windows
   (sesión 0, sin escritorio), muestra el aviso en la sesión del usuario con
   ``WTSSendMessage``.
@@ -18,9 +18,12 @@ PresentadorAviso intercambiable (patrón Estrategia, igual que los ejecutores):
   interfaz gráfica.
 """
 import logging
+import subprocess
+import sys
 import time
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from . import sesion_windows
 from .modelo import DesenlaceAviso, OrdenComando
@@ -58,52 +61,26 @@ class PresentadorConsola(PresentadorAviso):
 
 class PresentadorVentana(PresentadorAviso):
     """Ventana W3: acción, área que la ordena, cuenta regresiva y los botones «Ejecutar ahora» y
-    «Posponer 30 minutos». Siempre visible y sin botón para cerrarla (no se puede ignorar)."""
+    «Posponer 30 minutos». Corre en un proceso propio (ventana_aviso.py, defecto DEF-03)."""
+
+    def __init__(self, ejecutar_proceso=subprocess.run, esperar=time.sleep):
+        self._ejecutar_proceso = ejecutar_proceso
+        self._esperar = esperar
 
     def presentar(self, titulo: str, segundos: int, permitir_posponer: bool) -> DesenlaceAviso:
-        import tkinter as tk
-
-        resultado = {"d": DesenlaceAviso.CUENTA_TERMINADA}
-        fin = time.monotonic() + segundos
-        raiz = tk.Tk()
-        raiz.title("SentinelaTI — Aviso del área de TI")
-        raiz.attributes("-topmost", True)
-        raiz.resizable(False, False)
-        raiz.protocol("WM_DELETE_WINDOW", lambda: None)
-        raiz.configure(bg="white", padx=24, pady=18)
-        hora = (datetime.now() + timedelta(seconds=segundos)).strftime("%H:%M")
-        tk.Label(raiz, text="Aviso del área de TI", font=("Segoe UI", 10), fg="#1F6F78", bg="white").pack(anchor="w")
-        tk.Label(raiz, text=titulo, font=("Segoe UI Semibold", 15), bg="white").pack(anchor="w", pady=(2, 8))
-        reloj = tk.Label(raiz, font=("Segoe UI Semibold", 30), fg="#b02a2a", bg="white")
-        reloj.pack()
-        tk.Label(raiz, text=f"La acción se ejecutará a las {hora}. Guarde su trabajo y cierre los documentos abiertos.",
-                 font=("Segoe UI", 10), bg="white", wraplength=380, justify="left").pack(anchor="w", pady=(6, 12))
-        botones = tk.Frame(raiz, bg="white")
-        botones.pack(fill="x")
-
-        def elegir(d: DesenlaceAviso):
-            resultado["d"] = d
-            raiz.destroy()
-
-        tk.Button(botones, text="Ejecutar ahora", width=16,
-                  command=lambda: elegir(DesenlaceAviso.EJECUTAR_AHORA)).pack(side="left")
-        posponer = tk.Button(botones, text="Posponer 30 minutos", width=20,
-                             command=lambda: elegir(DesenlaceAviso.POSPUESTO))
-        posponer.pack(side="right")
+        args = [sys.executable, "-m", "sentinela_agente.ventana_aviso", titulo, str(segundos)]
         if not permitir_posponer:
-            posponer.configure(state="disabled", text="Ya se pospuso una vez")
-
-        def tic():
-            restante = max(0, int(round(fin - time.monotonic())))
-            reloj.configure(text=f"{restante // 60:02d}:{restante % 60:02d}")
-            if restante <= 0:
-                raiz.destroy()
-            else:
-                raiz.after(250, tic)
-
-        tic()
-        raiz.mainloop()
-        return resultado["d"]
+            args.append("--sin-posponer")
+        inicio = time.monotonic()
+        try:
+            r = self._ejecutar_proceso(args, cwd=Path(__file__).resolve().parents[1], capture_output=True,
+                                       text=True, timeout=segundos + 60)
+            return DesenlaceAviso((r.stdout or "").strip().splitlines()[-1])
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError) as error:
+            # Sin ventana no se ejecuta antes de tiempo: se respeta el resto de la cuenta regresiva.
+            log.error("No se pudo mostrar la ventana del aviso (%s); se espera la cuenta regresiva.", error)
+            self._esperar(max(0.0, segundos - (time.monotonic() - inicio)))
+            return DesenlaceAviso.CUENTA_TERMINADA
 
 
 class PresentadorMensajeWTS(PresentadorAviso):
@@ -129,7 +106,7 @@ def crear_presentador() -> PresentadorAviso:
     if sesion_windows.es_servicio():
         return PresentadorMensajeWTS()
     try:
-        import tkinter  # noqa: F401
+        import win32gui  # noqa: F401  (solo se comprueba que exista; la ventana corre en otro proceso)
         return PresentadorVentana()
     except ImportError:
         return PresentadorConsola()
@@ -145,8 +122,9 @@ class NotificadorUsuario:
         self._hay_sesion = hay_sesion
 
     @classmethod
-    def para_este_equipo(cls, segundos_aviso: int) -> "NotificadorUsuario":
-        return cls(segundos_aviso, presentador=crear_presentador(), hay_sesion=sesion_windows.hay_sesion_interactiva)
+    def para_este_equipo(cls, segundos_aviso: int, segundos_posposicion: int = SEGUNDOS_POSPOSICION) -> "NotificadorUsuario":
+        return cls(segundos_aviso, presentador=crear_presentador(), hay_sesion=sesion_windows.hay_sesion_interactiva,
+                   segundos_posposicion=segundos_posposicion)
 
     def mostrar_aviso(self, o: OrdenComando) -> DesenlaceAviso:
         """CU08 completo: devuelve el desenlace que se informa al servidor junto con el resultado."""

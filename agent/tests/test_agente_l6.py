@@ -1,9 +1,11 @@
 """Pruebas del agente agregadas en el L6: RF15 (aviso con posposición), RF09 (instalación con winget),
 RF03/RF04 (ciclo diario y recolectores), RNF02 (token protegido) y RF10/RF12 (ejecutor simulado).
-Casos CP-47 a CP-53. Las pruebas marcadas «windows» leen el equipo real (pruebas de integración)."""
+Casos CP-47 a CP-55 (CP-54 y CP-55: regresión de los defectos DEF-03 y DEF-04). Las pruebas marcadas «windows» leen el equipo real (pruebas de integración)."""
 import json
 import platform
 import subprocess
+import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,7 +15,7 @@ from sentinela_agente import sesion_windows
 from sentinela_agente.almacen_token import ENCABEZADO, AlmacenToken
 from sentinela_agente.ejecutores import EjecutorInstalacion, EjecutorSimulado
 from sentinela_agente.modelo import DesenlaceAviso, OrdenComando, TipoAccion
-from sentinela_agente.notificador import NotificadorUsuario, PresentadorAviso, titulo_aviso
+from sentinela_agente.notificador import NotificadorUsuario, PresentadorAviso, PresentadorVentana, titulo_aviso
 from sentinela_agente.recolectores import (
     RecolectorActualizaciones, RecolectorInventario, interpretar_fecha_iso)
 from test_agente import agente, servidor  # noqa: F401  (fixtures compartidas)
@@ -274,3 +276,82 @@ def test_contrato_json_del_resultado():
     from sentinela_agente.modelo import ResultadoEjecucion
     assert json.loads(json.dumps(ResultadoEjecucion(True, None, DesenlaceAviso.POSPUESTO).a_json())) == {
         "exito": True, "mensaje": None, "desenlaceAviso": "Pospuesto"}
+
+
+# ---------------------------------------------------------------- CP-54: ventana W3 en un proceso propio (DEF-03)
+
+@pytest.mark.parametrize("permitir, salida, esperado", [
+    (True, "EjecutarAhora\n", DesenlaceAviso.EJECUTAR_AHORA),
+    (True, "registro previo\nPospuesto\n", DesenlaceAviso.POSPUESTO),
+    (False, "CuentaTerminada\n", DesenlaceAviso.CUENTA_TERMINADA)])
+def test_cp54_la_ventana_corre_en_otro_proceso_y_devuelve_el_desenlace(permitir, salida, esperado):
+    llamadas = []
+    p = PresentadorVentana(ejecutar_proceso=proceso(stdout=salida, llamadas=llamadas))
+    assert p.presentar("Su equipo se reiniciará", 300, permitir_posponer=permitir) is esperado
+    args = llamadas[0]
+    assert args[:3] == [sys.executable, "-m", "sentinela_agente.ventana_aviso"]
+    assert args[3:5] == ["Su equipo se reiniciará", "300"]
+    assert ("--sin-posponer" in args) is (not permitir)
+
+
+@pytest.mark.parametrize("fallo", [dict(error=OSError("sin escritorio")), dict(stdout=""), dict(stdout="basura")])
+def test_cp54b_si_la_ventana_falla_se_respeta_la_cuenta_regresiva(fallo):
+    esperas = []
+    p = PresentadorVentana(ejecutar_proceso=proceso(**fallo), esperar=esperas.append)
+    assert p.presentar("Su equipo se apagará", 300, permitir_posponer=True) is DesenlaceAviso.CUENTA_TERMINADA
+    assert len(esperas) == 1 and 299 <= esperas[0] <= 300  # nunca se ejecuta antes de tiempo
+
+
+@windows
+def test_cp54c_la_ventana_mostrada_desde_un_hilo_no_cierra_el_proceso():
+    """Regresión de DEF-03: el agente muestra el aviso desde el hilo de cada orden; con la ventana en el
+    mismo proceso, este terminaba con «Tcl_AsyncDelete» (código 3)."""
+    codigo = ("import threading\n"
+              "from sentinela_agente.notificador import PresentadorVentana\n"
+              "r = []\n"
+              "h = threading.Thread(target=lambda: r.append(PresentadorVentana().presentar('Prueba', 1, True)))\n"
+              "h.start(); h.join()\n"
+              "print(r[0].value)\n")
+    r = subprocess.run([sys.executable, "-c", codigo], cwd=Path(__file__).resolve().parents[1],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip().splitlines()[-1] == "CuentaTerminada"
+
+
+# ---------------------------------------------------------------- CP-55: botones accesibles del aviso (DEF-04)
+
+def _abrir_ventana(*extra):
+    import win32gui
+    from sentinela_agente.ventana_aviso import TITULO_VENTANA
+    proc = subprocess.Popen([sys.executable, "-m", "sentinela_agente.ventana_aviso", "Su equipo se reiniciará",
+                             "20", *extra], cwd=Path(__file__).resolve().parents[1], stdout=subprocess.PIPE, text=True)
+    fin = time.monotonic() + 15
+    while time.monotonic() < fin:
+        ventanas = []
+        win32gui.EnumWindows(lambda h, _: ventanas.append(h) if win32gui.GetWindowText(h) == TITULO_VENTANA else None, None)
+        for h in ventanas:
+            botones = {}
+            win32gui.EnumChildWindows(h, lambda c, _: botones.__setitem__(
+                win32gui.GetWindowText(c), (c, bool(win32gui.IsWindowEnabled(c))))
+                if win32gui.GetClassName(c).lower() == "button" else None, None)
+            if len(botones) == 2:
+                return proc, botones
+        time.sleep(0.2)
+    proc.kill()
+    pytest.fail("la ventana W3 no apareció")
+
+
+@windows
+@pytest.mark.parametrize("extra, boton, esperado, botones_esperados", [
+    ((), "Ejecutar ahora", "EjecutarAhora", {"Ejecutar ahora": True, "Posponer 30 minutos": True}),
+    ((), "Posponer 30 minutos", "Pospuesto", {"Ejecutar ahora": True, "Posponer 30 minutos": True}),
+    (("--sin-posponer",), "Ya se pospuso una vez", "CuentaTerminada", {"Ejecutar ahora": True, "Ya se pospuso una vez": False}),
+])
+def test_cp55_botones_del_aviso_con_texto_accesible_y_operables(extra, boton, esperado, botones_esperados):
+    import win32con
+    import win32gui
+    proc, botones = _abrir_ventana(*extra)
+    assert {t: e for t, (_, e) in botones.items()} == botones_esperados
+    win32gui.PostMessage(botones[boton][0], win32con.BM_CLICK, 0, 0)  # un botón deshabilitado lo ignora
+    salida, _ = proc.communicate(timeout=60)
+    assert salida.strip() == esperado

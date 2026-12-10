@@ -20,6 +20,7 @@ def main() -> None:
     p.add_argument("--intervalo", type=int, help="Minutos entre lecturas (1 a 60, RF02); por defecto, el que indique el servidor")
     p.add_argument("--sondeo", type=int, default=60, help="Segundos entre consultas de órdenes")
     p.add_argument("--aviso", type=int, default=300, help="Segundos de aviso antes de reiniciar (RF15)")
+    p.add_argument("--posposicion", type=int, default=1800, help="Segundos que dura la posposición (RF15; solo pruebas)")
     p.add_argument("--datos", type=Path, help="Carpeta de datos del agente (token y cola local)")
     p.add_argument("--una-vez", action="store_true",
                    help="Envía una lectura, el inventario y las actualizaciones, revisa órdenes y termina")
@@ -30,7 +31,7 @@ def main() -> None:
     try:
         cfg = ConfiguracionAgente(intervalo_reporte_min=5 if a.intervalo is None else a.intervalo, intervalo_explicito=a.intervalo is not None,
                                   intervalo_comandos_seg=a.sondeo,
-                                  segundos_aviso=a.aviso)
+                                  segundos_aviso=a.aviso, segundos_posposicion=a.posposicion)
     except ConfiguracionInvalida as error:
         p.error(str(error))
     if a.servidor:

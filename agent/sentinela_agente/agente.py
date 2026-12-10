@@ -43,7 +43,7 @@ class AgenteSentinela:
         self.inventario = inventario or RecolectorInventario()
         self.actualizaciones = actualizaciones or RecolectorActualizaciones()
         self.cola = cola or ColaLocalLecturas(cfg.carpeta_datos / "cola_local.sqlite3")
-        self.notificador = notificador or NotificadorUsuario.para_este_equipo(cfg.segundos_aviso)
+        self.notificador = notificador or NotificadorUsuario.para_este_equipo(cfg.segundos_aviso, cfg.segundos_posposicion)
         self.ejecutores = ejecutores or [EjecutorReinicioApagado(cfg.acciones_reales),
                                          EjecutorInstalacion(cfg.acciones_reales), EjecutorSimulado()]
         self.intervalo_reporte_seg = cfg.intervalo_reporte_min * 60

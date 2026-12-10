@@ -35,6 +35,9 @@ class ConfiguracionAgente:
     # explícitamente (en la VM de pruebas). Si no, se registra como ejecutado sin tocar el equipo.
     acciones_reales: bool = field(default_factory=lambda: os.getenv("SENTINELA_ACCIONES_REALES", "0") == "1")
     segundos_aviso: int = 300  # RF15: cuenta regresiva de 5 minutos
+    segundos_ciclo_diario: int = 24 * 3600  # RF03 y RF04: inventario y actualizaciones cada 24 h
+    # RNF01: con HTTPS y un certificado propio de la organización, ruta de ese certificado (PEM).
+    certificado_servidor: str | None = field(default_factory=lambda: os.getenv("SENTINELA_CERTIFICADO_SERVIDOR") or None)
 
     def __post_init__(self):
         validar_intervalo_reporte(self.intervalo_reporte_min)

@@ -52,8 +52,49 @@ class EjecutorReinicioApagado(EjecutorAccion):
         return ResultadoEjecucion(True, None)
 
 
+class EjecutorInstalacion(EjecutorAccion):
+    """RF09. Instala en silencio con winget la aplicación del catálogo indicada por el servidor.
+    Igual que el reinicio, solo actúa sobre el equipo con ``acciones_reales=True`` (VM de pruebas)."""
+
+    def __init__(self, acciones_reales: bool, ejecutar_proceso=subprocess.run, segundos_maximos: int = 900):
+        self.acciones_reales = acciones_reales
+        self._ejecutar_proceso = ejecutar_proceso
+        self.segundos_maximos = segundos_maximos
+
+    def soporta(self, t: TipoAccion) -> bool:
+        return t is TipoAccion.INSTALAR_APP
+
+    @staticmethod
+    def argumentos(identificador: str) -> list[str]:
+        return ["winget", "install", "--id", identificador, "--exact", "--silent", "--scope", "machine",
+                "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]
+
+    def ejecutar(self, o: OrdenComando) -> ResultadoEjecucion:
+        identificador = o.parametros.get("identificadorWinget", "")
+        if not identificador or any(c.isspace() for c in identificador):
+            return ResultadoEjecucion(False, f"Identificador de winget inválido: {identificador!r}")
+        argumentos = self.argumentos(identificador)
+        if not self.acciones_reales:
+            log.warning("[modo seguro] Se habría ejecutado: %s", " ".join(argumentos))
+            return ResultadoEjecucion(True, "Modo seguro: la aplicación no se instaló en el equipo real.")
+        if platform.system() != "Windows":
+            return ResultadoEjecucion(False, "La instalación remota solo está soportada en Windows (RNF09).")
+        try:
+            r = self._ejecutar_proceso(argumentos, capture_output=True, text=True, timeout=self.segundos_maximos)
+        except FileNotFoundError:
+            return ResultadoEjecucion(False, "winget no está disponible en el equipo (supuesto del ERS).")
+        except subprocess.TimeoutExpired:
+            return ResultadoEjecucion(False, f"La instalación superó {self.segundos_maximos // 60} minutos.")
+        if r.returncode != 0:
+            detalle = (r.stderr or r.stdout or "").strip().splitlines()
+            return ResultadoEjecucion(False, f"winget terminó con código {r.returncode}"
+                                             + (f": {detalle[-1]}" if detalle else ""))
+        return ResultadoEjecucion(True, f"{o.parametros.get('nombre', identificador)} instalada.")
+
+
 class EjecutorSimulado(EjecutorAccion):
-    """RF10–RF12 (y el formateo de RF11 en el L5): recorre el ciclo de vida sin tocar el equipo."""
+    """RF10 (actualización del SO), RF11 (formateo) y RF12 (escritorio remoto): recorre el ciclo de vida
+    sin tocar el equipo. En el escritorio remoto, el resultado exitoso significa «sesión aceptada»."""
 
     simulado = True
     TIPOS = (TipoAccion.FORMATEAR, TipoAccion.ACTUALIZAR_SO, TipoAccion.ESCRITORIO_REMOTO)
@@ -63,4 +104,6 @@ class EjecutorSimulado(EjecutorAccion):
 
     def ejecutar(self, o: OrdenComando) -> ResultadoEjecucion:
         log.info("[simulado] %s %s", o.tipo.value, o.parametros or "")
+        if o.tipo is TipoAccion.ESCRITORIO_REMOTO:
+            return ResultadoEjecucion(True, "Sesión de escritorio remoto simulada aceptada.")
         return ResultadoEjecucion(True, "Ejecución simulada (prototipo).")

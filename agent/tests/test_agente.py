@@ -58,6 +58,8 @@ class ServidorFalso:
         self.resultados: dict[str, dict] = {}
         self.ordenes: list[dict] = []
         self.token_valido = "tok-1"
+        self.inventarios: list[dict] = []
+        self.estados_so: list[dict] = []
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         if not self.en_linea:
@@ -77,6 +79,12 @@ class ServidorFalso:
             return httpx.Response(200, json=ordenes)
         if req.url.path.endswith("/resultado"):
             self.resultados[req.url.path.split("/")[-2]] = json.loads(req.content)
+            return httpx.Response(204)
+        if req.url.path == "/api/agente/inventario":  # RF03 (L6)
+            self.inventarios.append(json.loads(req.content))
+            return httpx.Response(204)
+        if req.url.path == "/api/agente/estado-so":  # RF04 (L6)
+            self.estados_so.append(json.loads(req.content))
             return httpx.Response(204)
         return httpx.Response(404)
 
@@ -170,6 +178,8 @@ def test_cp33_seleccion_de_ejecutor_estrategia(agente):
 
 
 def test_cp33b_orden_sin_ejecutor_se_informa_como_fallida(agente, servidor):
+    # Desde el L6 todos los tipos tienen ejecutor: se simula un agente configurado sin el de instalación.
+    agente.ejecutores = [e for e in agente.ejecutores if not e.soporta(TipoAccion.INSTALAR_APP)]
     r = agente.ejecutar_comando(OrdenComando("c9", TipoAccion.INSTALAR_APP, {}, False))
     assert not r.exito and servidor.resultados["c9"]["exito"] is False
 

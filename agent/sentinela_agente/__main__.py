@@ -1,6 +1,9 @@
-"""Ejecución del agente en primer plano (el servicio de Windows, RNF02, queda para el L6).
+"""Ejecución del agente en primer plano (desarrollo y demostración).
 
     python -m sentinela_agente --servidor http://localhost:8000 --codigo SENTINELA-DEMO-2026
+
+En los equipos del parque el agente corre como servicio de Windows (RNF02):
+ver ``servicio_windows.py`` e ``instalar_servicio.ps1``.
 """
 import argparse
 import logging
@@ -18,7 +21,9 @@ def main() -> None:
     p.add_argument("--sondeo", type=int, default=60, help="Segundos entre consultas de órdenes")
     p.add_argument("--aviso", type=int, default=300, help="Segundos de aviso antes de reiniciar (RF15)")
     p.add_argument("--datos", type=Path, help="Carpeta de datos del agente (token y cola local)")
-    p.add_argument("--una-vez", action="store_true", help="Envía una lectura, revisa órdenes y termina")
+    p.add_argument("--una-vez", action="store_true",
+                   help="Envía una lectura, el inventario y las actualizaciones, revisa órdenes y termina")
+    p.add_argument("--sin-bandeja", action="store_true", help="No muestra el ícono de la bandeja (RNF11)")
     a = p.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -40,13 +45,21 @@ def main() -> None:
         if not agente.cliente.token:
             agente.enrolar(cfg.codigo_enrolamiento)
         agente.ciclo_reporte()
+        agente.ciclo_diario()
         for hilo in agente.ciclo_comandos():
             hilo.join()
         return
+    icono = None
+    if not a.sin_bandeja:
+        from .bandeja import iniciar_icono
+        icono = iniciar_icono(cfg.url_servidor)
     try:
         agente.iniciar()
     except KeyboardInterrupt:
         agente.detener()
+    finally:
+        if icono:
+            icono.stop()
 
 
 if __name__ == "__main__":

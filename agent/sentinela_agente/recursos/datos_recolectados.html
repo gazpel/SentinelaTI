@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>SentinelaTI — Qué datos se recolectan de este equipo</title>
+<style>
+  body { font-family: "Segoe UI", Arial, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 20px; color: #1d2b2d; line-height: 1.5; }
+  h1 { color: #1F6F78; font-size: 24px; margin-bottom: 4px; }
+  h2 { font-size: 17px; margin-top: 28px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid #cfd8da; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #eaf4f5; }
+  .no { color: #8a1f1f; }
+  .pie { color: #5b6b6e; font-size: 13px; margin-top: 32px; }
+</style>
+</head>
+<body>
+<h1>Este equipo está monitoreado por el área de TI</h1>
+<p>SentinelaTI es la herramienta que usa el área de TI de su organización para revisar el estado técnico de los
+computadores y hacer mantención a distancia. Esta página explica qué información se recolecta y qué no.</p>
+
+<h2>Qué se recolecta</h2>
+<table>
+  <tr><th>Dato</th><th>Para qué se usa</th><th>Frecuencia</th></tr>
+  <tr><td>Uso de procesador (CPU) y de memoria (RAM)</td><td>Detectar equipos sobrecargados.</td><td>Cada 5 minutos</td></tr>
+  <tr><td>Uso de cada disco</td><td>Avisar antes de que un disco se llene.</td><td>Cada 5 minutos</td></tr>
+  <tr><td>Temperatura del procesador (si el equipo la informa)</td><td>Detectar sobrecalentamiento.</td><td>Cada 5 minutos</td></tr>
+  <tr><td>Horas encendido desde el último reinicio</td><td>Recomendar reinicios.</td><td>Cada 5 minutos</td></tr>
+  <tr><td>Modelo, número de serie, dirección IP y nombre del último usuario que inició sesión</td><td>Identificar el equipo en el inventario.</td><td>Al instalar y cada 24 horas</td></tr>
+  <tr><td>Aplicaciones instaladas (nombre, versión y editor)</td><td>Mantener el inventario de software.</td><td>Cada 24 horas</td></tr>
+  <tr><td>Cantidad de actualizaciones pendientes y fecha de la última instalada</td><td>Mantener el sistema al día.</td><td>Cada 24 horas</td></tr>
+</table>
+
+<h2 class="no">Qué NO se recolecta</h2>
+<p>SentinelaTI <b>no</b> lee el contenido de sus archivos, correos o documentos, <b>no</b> registra los sitios web
+que visita, <b>no</b> captura lo que escribe en el teclado y <b>no</b> toma imágenes de su pantalla.</p>
+
+<h2>Acciones remotas</h2>
+<p>El área de TI puede reiniciar o apagar el equipo, instalar aplicaciones aprobadas por la organización o
+actualizar el sistema. Antes de cualquier acción que interrumpa su trabajo verá un aviso con una cuenta
+regresiva de 5 minutos, que puede posponer una vez por 30 minutos. Todas las acciones quedan registradas con el
+nombre de quien las ordenó.</p>
+
+<p class="pie">Esta información se entrega en cumplimiento del deber de informar al trabajador sobre los
+mecanismos de control (Código del Trabajo, art. 154 bis). Si tiene dudas, consulte al área de TI de su organización.</p>
+</body>
+</html>

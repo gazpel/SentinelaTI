@@ -1,7 +1,7 @@
 """ClienteAPI (L4) — única puerta de salida del agente hacia el servidor (HTTPS saliente, D1/D2)."""
 import httpx
 
-from .modelo import DatosEquipo, Lectura, OrdenComando, ResultadoEjecucion
+from .modelo import DatosEquipo, EstadoActualizacionSO, Inventario, Lectura, OrdenComando, ResultadoEjecucion
 
 
 class ErrorRed(Exception):
@@ -18,9 +18,12 @@ class ErrorServidor(Exception):
 
 class ClienteAPI:
     def __init__(self, url_servidor: str, token: str | None = None, timeout: float = 15.0,
-                 transporte: httpx.BaseTransport | None = None):
+                 transporte: httpx.BaseTransport | None = None, verificar: bool | str = True):
+        """``verificar``: True (CA del sistema) o la ruta del certificado del servidor (RNF01, HTTPS con
+        un certificado propio de la organización)."""
         self.token = token
-        self._http = httpx.Client(base_url=url_servidor.rstrip("/"), timeout=timeout, transport=transporte)
+        self._http = httpx.Client(base_url=url_servidor.rstrip("/"), timeout=timeout, transport=transporte,
+                                  verify=verificar)
 
     def post_enrolamiento(self, codigo: str, datos: DatosEquipo) -> tuple[str, int]:
         """Devuelve (token, intervalo de reporte en minutos que indica el servidor)."""
@@ -34,13 +37,22 @@ class ClienteAPI:
         self._enviar("POST", "/api/agente/lecturas", json=l.a_json())
         return True
 
+    def post_inventario(self, i: Inventario) -> bool:
+        """RF03 (L6)."""
+        self._enviar("POST", "/api/agente/inventario", json=i.a_json())
+        return True
+
+    def post_estado_so(self, e: EstadoActualizacionSO) -> bool:
+        """RF04 (L6)."""
+        self._enviar("POST", "/api/agente/estado-so", json=e.a_json())
+        return True
+
     def get_comandos_pendientes(self) -> list[OrdenComando]:
         r = self._enviar("GET", "/api/agente/comandos/pendientes")
         return [OrdenComando.desde_json(o) for o in r.json()]
 
     def post_resultado(self, id_comando: str, r: ResultadoEjecucion) -> bool:
-        self._enviar("POST", f"/api/agente/comandos/{id_comando}/resultado",
-                     json={"exito": r.exito, "mensaje": r.mensaje})
+        self._enviar("POST", f"/api/agente/comandos/{id_comando}/resultado", json=r.a_json())
         return True
 
     def _enviar(self, metodo: str, ruta: str, json: dict | None = None, autenticado: bool = True) -> httpx.Response:

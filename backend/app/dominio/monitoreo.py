@@ -39,6 +39,11 @@ class Equipo(Base):
 
     tokens: Mapped[list["TokenAgente"]] = relationship(
         back_populates="equipo", cascade="all, delete-orphan")
+    # Composiciones 0..1 del L4: el inventario (RF03) y el estado de las actualizaciones (RF04).
+    inventario: Mapped["Inventario | None"] = relationship(
+        cascade="all, delete-orphan", single_parent=True, lazy="selectin")
+    estado_actualizacion_so: Mapped["EstadoActualizacionSO | None"] = relationship(
+        cascade="all, delete-orphan", single_parent=True, lazy="selectin")
     ultima_lectura = None  # no persistente: la lectura recién recibida, para evaluar_estado()
 
     # ---- operaciones del diseño -------------------------------------------------
@@ -78,6 +83,34 @@ class Equipo(Base):
     def revocar_token_vigente(self) -> None:
         for token in self.tokens:
             token.revocado = True
+
+    def actualizar_inventario(self, i: "Inventario") -> None:
+        """RF03: el inventario nuevo reemplaza al anterior (no se guarda historial) y actualiza
+        los datos de identificación que también se muestran en el listado."""
+        actual = self.inventario
+        if actual is not None and i.fecha_reporte < actual.fecha_reporte:
+            return  # llegó atrasado: se conserva el más reciente
+        if actual is None:
+            self.inventario = i
+        else:
+            # Se actualiza el registro existente en vez de reemplazarlo: reemplazar un 0..1 con clave
+            # única inserta el nuevo antes de borrar el anterior y viola la restricción (defecto DEF-02).
+            for campo in ("fecha_reporte", "modelo", "sistema_operativo", "direccion_ip", "ultimo_usuario"):
+                setattr(actual, campo, getattr(i, campo))
+            actual.aplicaciones = list(i.aplicaciones)
+        for campo in ("modelo", "direccion_ip", "ultimo_usuario", "sistema_operativo"):
+            valor = getattr(i, campo)
+            if valor:
+                setattr(self, campo, valor)
+
+    def actualizar_estado_so(self, e: "EstadoActualizacionSO") -> None:
+        """RF04: reemplaza el estado anterior salvo que el recibido sea más antiguo."""
+        actual = self.estado_actualizacion_so
+        if actual is None:
+            self.estado_actualizacion_so = e
+        elif e.fecha_reporte >= actual.fecha_reporte:
+            actual.fecha_reporte, actual.pendientes = e.fecha_reporte, e.pendientes
+            actual.fecha_ultima_instalada = e.fecha_ultima_instalada
 
     def _cambiar_estado(self, nuevo: EstadoEquipo) -> None:
         self.estado = EstadoEquipo(nuevo)
@@ -127,6 +160,50 @@ class Lectura(Base):
         if m is Metrica.TEMPERATURA:
             return self.temperatura_cpu
         return self.horas_encendido
+
+
+class Inventario(Base):
+    """RF03 (L6). Un inventario vigente por equipo; se reemplaza en cada reporte diario."""
+
+    __tablename__ = "inventarios"
+
+    id_inventario: Mapped[str] = mapped_column(String(36), primary_key=True, default=nuevo_id)
+    equipo_id: Mapped[str] = mapped_column(ForeignKey("equipos.id_equipo"), unique=True)
+    fecha_reporte: Mapped[datetime] = mapped_column(DateTime)
+    modelo: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    sistema_operativo: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    direccion_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    ultimo_usuario: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    aplicaciones: Mapped[list["AplicacionInstalada"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", order_by="AplicacionInstalada.nombre")
+
+    def contiene(self, nombre: str) -> bool:
+        """¿Hay una aplicación instalada cuyo nombre contenga el texto? (criterio de RF09)."""
+        buscado = nombre.strip().lower()
+        return any(buscado in a.nombre.lower() for a in self.aplicaciones)
+
+
+class AplicacionInstalada(Base):
+    __tablename__ = "aplicaciones_instaladas"
+
+    id_aplicacion: Mapped[str] = mapped_column(String(36), primary_key=True, default=nuevo_id)
+    inventario_id: Mapped[str] = mapped_column(ForeignKey("inventarios.id_inventario"), index=True)
+    nombre: Mapped[str] = mapped_column(String(200))
+    version: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    editor: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class EstadoActualizacionSO(Base):
+    """RF04 (L6). ``pendientes`` es None cuando Windows Update no respondió («no disponible»)."""
+
+    __tablename__ = "estados_actualizacion_so"
+
+    id_estado: Mapped[str] = mapped_column(String(36), primary_key=True, default=nuevo_id)
+    equipo_id: Mapped[str] = mapped_column(ForeignKey("equipos.id_equipo"), unique=True)
+    fecha_reporte: Mapped[datetime] = mapped_column(DateTime)
+    pendientes: Mapped[int | None] = mapped_column(nullable=True)
+    fecha_ultima_instalada: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class UsoDisco(Base):

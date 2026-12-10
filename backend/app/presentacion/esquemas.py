@@ -9,7 +9,8 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 from pydantic.alias_generators import to_camel
 
-from app.dominio.enumeraciones import EstadoComando, EstadoEquipo, Metrica, NivelAlerta, Rol, TipoAccion
+from app.dominio.enumeraciones import (
+    DesenlaceAviso, EstadoComando, EstadoEquipo, Metrica, NivelAlerta, Rol, TipoAccion)
 
 
 def _a_iso_utc(d: datetime) -> str:
@@ -105,6 +106,23 @@ class ListadoAlertas(Esquema):
     total: int
 
 
+class AplicacionInstaladaSalida(Esquema):
+    nombre: str
+    version: str | None
+    editor: str | None
+
+
+class InventarioSalida(Esquema):
+    fecha_reporte: FechaUTC
+    aplicaciones: list[AplicacionInstaladaSalida]
+
+
+class EstadoActualizacionSalida(Esquema):
+    fecha_reporte: FechaUTC
+    pendientes: int | None
+    fecha_ultima_instalada: FechaUTC | None
+
+
 class EquipoDetalle(EquipoResumen):
     numero_serie: str
     modelo: str | None
@@ -112,6 +130,15 @@ class EquipoDetalle(EquipoResumen):
     fecha_enrolamiento: FechaUTC
     ultima_lectura: LecturaSalida | None
     alertas_abiertas: list[AlertaSalida]
+    inventario: InventarioSalida | None
+    estado_actualizacion_so: EstadoActualizacionSalida | None
+
+
+class AplicacionAprobadaSalida(Esquema):
+    id_aplicacion: str
+    nombre: str
+    identificador_winget: str
+    editor: str | None
 
 
 class UmbralSalida(Esquema):
@@ -132,6 +159,7 @@ class ComandoEntrada(Esquema):
     tipo: TipoAccion
     modo: str | None = None
     nombre_confirmado: str | None = None
+    id_aplicacion: str | None = None  # RF09
 
 
 class ComandoSalida(Esquema):
@@ -147,6 +175,9 @@ class ComandoSalida(Esquema):
     fecha_entrega: FechaUTC | None
     fecha_resultado: FechaUTC | None
     motivo_fallo: str | None
+    inicio_sesion: FechaUTC | None = None   # RF12
+    sesion_activa: bool = False             # RF12
+    desenlace_aviso: DesenlaceAviso | None = None  # RF15
 
 
 class EntradaBitacoraSalida(Esquema):
@@ -212,3 +243,38 @@ class OrdenSalida(Esquema):
 class ResultadoEntrada(Esquema):
     exito: bool
     mensaje: str | None = Field(default=None, max_length=500)
+    desenlace_aviso: DesenlaceAviso | None = None  # RF15 / CU08
+
+
+Texto120 = Annotated[str | None, Field(default=None, max_length=120)]
+
+
+class AplicacionInstaladaEntrada(Esquema):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+    nombre: str = Field(min_length=1, max_length=200)
+    version: str | None = Field(default=None, max_length=60)
+    editor: str | None = Field(default=None, max_length=200)
+
+
+class InventarioEntrada(Esquema):
+    """RF03. Igual que la lectura, rechaza campos que no estén en el contrato (RNF05)."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+    marca_tiempo: datetime
+    modelo: Texto120 = None
+    sistema_operativo: Texto120 = None
+    direccion_ip: str | None = Field(default=None, max_length=45)
+    ultimo_usuario: Texto120 = None
+    aplicaciones: list[AplicacionInstaladaEntrada] = Field(max_length=2000)
+
+
+class EstadoActualizacionEntrada(Esquema):
+    """RF04. ``pendientes`` nulo = Windows Update no respondió («no disponible»)."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+    marca_tiempo: datetime
+    pendientes: int | None = Field(default=None, ge=0, le=1000)
+    fecha_ultima_instalada: datetime | None = None

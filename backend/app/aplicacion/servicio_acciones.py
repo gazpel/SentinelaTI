@@ -1,4 +1,4 @@
-"""ServicioAcciones (L4) — RF08, RF11, RF14, CU07 (secuencias secuencia_cu07_l4_orden / _ejecucion)."""
+"""ServicioAcciones (L4) — RF08 a RF12, RF14, CU07 (secuencias secuencia_cu07_l4_orden / _ejecucion)."""
 from datetime import datetime
 
 from app.aplicacion.bitacora_auditoria import BitacoraAuditoria
@@ -6,22 +6,21 @@ from app.aplicacion.errores import DatosInvalidos, NoEncontrado, PermisoDenegado
 from app.aplicacion.servicio_autenticacion import ServicioAutenticacion
 from app.aplicacion.servicio_enrolamiento import ServicioEnrolamiento
 from app.dominio.acciones import (
-    Comando, ComandoFormateo, ComandoReinicioApagado, OrdenComando, ResultadoEjecucion, TransicionInvalida)
+    AplicacionAprobada, Comando, ComandoActualizacionSO, ComandoEscritorioRemoto, ComandoFormateo,
+    ComandoInstalacionApp, ComandoReinicioApagado, OrdenComando, ResultadoEjecucion, TransicionInvalida)
 from app.dominio.base import ahora, nuevo_id
 from app.dominio.enumeraciones import EstadoComando, ModoApagado, Permiso, TipoAccion
 from app.dominio.monitoreo import Equipo
-from app.dominio.repositorios import ComandoRepository, EquipoRepository
+from app.dominio.repositorios import CatalogoRepository, ComandoRepository, EquipoRepository
 from app.dominio.usuarios import Sesion
-
-# Acciones con ejecutor en el L5. El resto del catálogo del ERS (RF09, RF10, RF12) queda para el L6.
-TIPOS_DISPONIBLES = (TipoAccion.REINICIAR_APAGAR, TipoAccion.FORMATEAR)
 
 
 class ServicioAcciones:
     def __init__(self, comandos: ComandoRepository, equipos: EquipoRepository,
                  enrolamiento: ServicioEnrolamiento, autenticacion: ServicioAutenticacion,
-                 bitacora: BitacoraAuditoria):
+                 bitacora: BitacoraAuditoria, catalogo: CatalogoRepository):
         self.comandos = comandos
+        self.catalogo = catalogo
         self.equipos = equipos
         self.enrolamiento = enrolamiento
         self.autenticacion = autenticacion
@@ -37,7 +36,7 @@ class ServicioAcciones:
             self.bitacora.registrar_intento_denegado(s.usuario, equipo, t)
             raise PermisoDenegado("Su rol no permite ordenar esta acción.", conservar_cambios=True)
 
-        comando = self._construir(t, p, equipo)
+        comando = self._construir(t, p, equipo)  # sin parámetros válidos no hay orden (CU07 3a, 3b)
         comando.id_comando = nuevo_id()
         comando.fecha_orden = ahora()
         comando.estado = EstadoComando.PENDIENTE
@@ -57,6 +56,26 @@ class ServicioAcciones:
         self.comandos.guardar(comando)
         self.bitacora.cerrar_entrada(comando, EstadoComando.CANCELADO)
         return comando
+
+    def terminar_sesion(self, s: Sesion, id_comando: str) -> Comando:
+        """RF12: el técnico cierra la vista simulada; la bitácora registra el fin de la sesión."""
+        self.autenticacion.autorizar(s, Permiso.ORDENAR_ACCION)
+        comando = self._comando(id_comando)
+        if not isinstance(comando, ComandoEscritorioRemoto):
+            raise DatosInvalidos("La orden no es una sesión de escritorio remoto.")
+        self._transicion(comando.terminar_sesion)
+        self.comandos.guardar(comando)
+        self.bitacora.cerrar_entrada(comando, EstadoComando.EJECUTADO)
+        return comando
+
+    def obtener(self, s: Sesion, id_comando: str) -> Comando:
+        self.autenticacion.autorizar(s, Permiso.CONSULTAR_PARQUE)
+        return self._comando(id_comando)
+
+    def aplicaciones_aprobadas(self, s: Sesion) -> list[AplicacionAprobada]:
+        """RF09: lo único que el técnico puede elegir para instalar."""
+        self.autenticacion.autorizar(s, Permiso.ORDENAR_ACCION)
+        return self.catalogo.obtener().aplicaciones()
 
     def listar(self, s: Sesion, id_equipo: str | None, estado: EstadoComando | None, limite: int = 100) -> list[Comando]:
         self.autenticacion.autorizar(s, Permiso.CONSULTAR_PARQUE)
@@ -80,7 +99,9 @@ class ServicioAcciones:
             raise NoEncontrado("La orden no existe para este equipo.")
         self._transicion(lambda: comando.registrar_resultado(r))
         self.comandos.guardar(comando)
-        self.bitacora.cerrar_entrada(comando, comando.estado)
+        # El escritorio remoto aceptado sigue en curso: su entrada se cierra al terminar la sesión.
+        if EstadoComando(comando.estado).es_final:
+            self.bitacora.cerrar_entrada(comando, comando.estado)
         return comando
 
     # ---- tarea periódica ---------------------------------------------------------
@@ -96,8 +117,7 @@ class ServicioAcciones:
         return expirados
 
     # ---- auxiliares --------------------------------------------------------------
-    @staticmethod
-    def _construir(t: TipoAccion, p: dict[str, str], equipo: Equipo) -> Comando:
+    def _construir(self, t: TipoAccion, p: dict[str, str], equipo: Equipo) -> Comando:
         if t is TipoAccion.REINICIAR_APAGAR:
             try:
                 modo = ModoApagado(p.get("modo", ""))
@@ -109,7 +129,17 @@ class ServicioAcciones:
             if not comando.confirmacion_valida(equipo):  # RF11: sin la segunda confirmación no hay orden
                 raise DatosInvalidos("El nombre escrito no coincide con el del equipo.")
             return comando
-        raise DatosInvalidos(f"La acción {t.value} no está disponible en esta versión del prototipo.")
+        if t is TipoAccion.INSTALAR_APP:
+            catalogo = self.catalogo.obtener()
+            aplicacion = self.catalogo.obtener_aplicacion(p.get("idAplicacion", ""))
+            if not catalogo.contiene(aplicacion):  # RF09: fuera del catálogo no se puede elegir
+                raise DatosInvalidos("La aplicación no pertenece al catálogo de aplicaciones aprobadas.")
+            return ComandoInstalacionApp(aplicacion=aplicacion)
+        if t is TipoAccion.ACTUALIZAR_SO:
+            return ComandoActualizacionSO()
+        if t is TipoAccion.ESCRITORIO_REMOTO:
+            return ComandoEscritorioRemoto()
+        raise DatosInvalidos(f"Acción desconocida: {t.value}.")
 
     @staticmethod
     def _transicion(accion) -> None:

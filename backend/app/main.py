@@ -16,7 +16,8 @@ from app.config import Configuracion
 from app.dominio.base import ErrorDominio
 from app.dominio.usuarios import Administrador
 from app.infraestructura.bd import crear_motor, crear_tablas, fabrica_sesiones
-from app.infraestructura.repositorios_sql import ConfiguracionRepositorySql, UsuarioRepositorySql
+from app.infraestructura.repositorios_sql import (
+    CatalogoRepositorySql, ConfiguracionRepositorySql, UsuarioRepositorySql)
 from app.infraestructura.seguridad import hashear_contrasena
 from app.presentacion import routers_agente, routers_panel
 from app.presentacion.tareas_periodicas import ciclo
@@ -26,11 +27,12 @@ log = logging.getLogger("sentinela")
 
 
 def preparar_base(app: FastAPI) -> None:
-    """Crea las tablas, los umbrales por defecto y, si no hay usuarios, el administrador inicial."""
+    """Crea las tablas, los umbrales y el catálogo por defecto y, si no hay usuarios, el administrador inicial."""
     cfg: Configuracion = app.state.cfg
     crear_tablas(app.state.motor)
     with app.state.fabrica_sesiones() as bd:
         ConfiguracionRepositorySql(bd).obtener()
+        CatalogoRepositorySql(bd).obtener()
         usuarios = UsuarioRepositorySql(bd)
         if not usuarios.listar():
             usuarios.guardar(Administrador(nombre="Administrador inicial", correo=cfg.correo_admin,
@@ -51,7 +53,7 @@ def crear_app(cfg: Configuracion | None = None) -> FastAPI:
         if tarea:
             tarea.cancel()
 
-    app = FastAPI(title="SentinelaTI API", version="0.5.0 (prototipo L5)", lifespan=ciclo_de_vida,
+    app = FastAPI(title="SentinelaTI API", version="1.0.0 (L6)", lifespan=ciclo_de_vida,
                   description="IPanelAPI (/api/panel, JWT) e IAgenteAPI (/api/agente, token de agente).")
     app.state.cfg = cfg
     app.state.motor = crear_motor(cfg.url_bd)

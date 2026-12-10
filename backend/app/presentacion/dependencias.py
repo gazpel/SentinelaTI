@@ -46,6 +46,8 @@ class Contenedor:
     def comandos(self): return repos.ComandoRepositorySql(self.bd)
     @cached_property
     def registros_bitacora(self): return repos.BitacoraRepositorySql(self.bd)
+    @cached_property
+    def catalogo(self): return repos.CatalogoRepositorySql(self.bd)
 
     # servicios
     @cached_property
@@ -70,7 +72,8 @@ class Contenedor:
     def bitacora(self): return BitacoraAuditoria(self.registros_bitacora, self.autenticacion)
     @cached_property
     def acciones(self):
-        return ServicioAcciones(self.comandos, self.equipos, self.enrolamiento, self.autenticacion, self.bitacora)
+        return ServicioAcciones(self.comandos, self.equipos, self.enrolamiento, self.autenticacion,
+                                self.bitacora, self.catalogo)
     @cached_property
     def parque(self): return ParqueComputacional(self.equipos, self.lecturas, self.alertas, self.autenticacion)
 

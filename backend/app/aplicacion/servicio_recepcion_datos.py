@@ -1,7 +1,7 @@
-"""ServicioRecepcionDatos (L4, cambio C1) — RF02, CU02 (secuencia_cu02_l4_recepcion)."""
+"""ServicioRecepcionDatos (L4, cambio C1) — RF02, RF03, RF04, CU02 (secuencia_cu02_l4_recepcion)."""
 from app.aplicacion.gestor_alertas import GestorAlertas
 from app.aplicacion.servicio_enrolamiento import ServicioEnrolamiento
-from app.dominio.monitoreo import Lectura
+from app.dominio.monitoreo import EstadoActualizacionSO, Inventario, Lectura
 from app.dominio.repositorios import ConfiguracionRepository, EquipoRepository, LecturaRepository
 
 
@@ -32,3 +32,15 @@ class ServicioRecepcionDatos:
             equipo.evaluar_estado(configuracion)
         self.equipos.guardar(equipo)
         return True
+
+    def recibir_inventario(self, token: str | None, i: Inventario) -> None:
+        """RF03 / CU02 1a: ciclo diario y después de cada instalación (CU07 1b)."""
+        equipo = self.enrolamiento.autenticar_agente(token)
+        equipo.actualizar_inventario(i)
+        self.equipos.guardar(equipo)
+
+    def recibir_estado_so(self, token: str | None, e: EstadoActualizacionSO) -> None:
+        """RF04 / CU02 1a: ciclo diario."""
+        equipo = self.enrolamiento.autenticar_agente(token)
+        equipo.actualizar_estado_so(e)
+        self.equipos.guardar(equipo)

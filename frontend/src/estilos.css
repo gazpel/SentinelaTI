@@ -132,3 +132,17 @@ tr.inactivo td { color: #8a9597; }
   .principal { padding: 16px; }
 }
 .tabla td a, .tabla .boton { white-space: nowrap; }
+
+/* L6: inventario, actualizaciones y escritorio remoto simulado */
+.separado { margin-top: 16px; }
+.ancho-completo { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.lista-apps { max-height: 260px; overflow-y: auto; border: 1px solid #dde3e4; }
+.tabla.compacta td, .tabla.compacta th { padding: 4px 8px; font-size: 12.5px; }
+.tabla.compacta th { position: sticky; top: 0; }
+a.boton { display: inline-block; text-decoration: none; }
+.escritorio { border: 2px solid var(--marca-oscura); border-radius: 4px; background: #24464b; height: 380px; display: flex; flex-direction: column; overflow: hidden; }
+.escritorio .barra-sesion { background: var(--marca-oscura); color: #fff; padding: 6px 12px; display: flex; justify-content: space-between; font-size: 13px; }
+.escritorio .lienzo { flex: 1; display: flex; align-items: center; justify-content: center; color: #d6e6e8; text-align: center; padding: 20px;
+  background-image: linear-gradient(45deg, rgba(255,255,255,.04) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.04) 75%), linear-gradient(45deg, rgba(255,255,255,.04) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.04) 75%);
+  background-size: 28px 28px; background-position: 0 0, 14px 14px; }
+.escritorio .lienzo b { color: #fff; font-size: 18px; display: block; margin-bottom: 6px; }

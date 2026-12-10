@@ -26,6 +26,12 @@ export const TIPOS_ACCION = {
   ActualizarSO: 'Actualización del SO', EscritorioRemoto: 'Escritorio remoto',
 }
 
+// RF15 / CU08: cómo terminó el aviso al usuario final.
+export const DESENLACES_AVISO = {
+  EjecutarAhora: 'Ejecutó ahora', CuentaTerminada: 'Terminó la cuenta regresiva',
+  Pospuesto: 'Pospuso 30 min', SinSesionAbierta: 'Sin sesión abierta',
+}
+
 export function valorMetrica(valor, unidad) {
   if (valor === null || valor === undefined) return 'No disponible'
   return `${Number(valor).toLocaleString('es-CL', { maximumFractionDigits: 1 })} ${unidad}`

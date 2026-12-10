@@ -859,10 +859,16 @@ DISENO_RNF = {"RNF01": "D1; TLS, token por agente con hash, JWT", "RNF02": "D3; 
               "RNF04": "D5; ColaLocalLecturas, AJ8", "RNF05": "D4; esquemas cerrados (sin campos extra)", "RNF06": "D6; severidad y tarjetas en W1",
               "RNF07": "D7; Permiso, autorizar()", "RNF08": "D6; listado paginado ≤ 100", "RNF09": "D8; Windows solo en el agente",
               "RNF10": "D9; Python, FastAPI, React, PostgreSQL por URL", "RNF11": "D10; bandeja.py y W3", "RNF12": "D11; contrato sin edición ni borrado"}
+# RNF09 y RNF10 no tienen un caso propio: se verifican por el entorno en que corren las demás pruebas
+PRUEBAS_EXTRA_RNF = {
+    "RNF09": "ST-01 a ST-13 en Windows 11; ST-11b en Chromium. Windows 10, Edge y Firefox: pendiente (6.10)",
+    "RNF10": "CP-01 a CP-57 e IT-01 a IT-08 sobre SQLite con el mismo código. PostgreSQL: pendiente (6.10)",
+}
 filas = []
 for rnf in RNF:
     casos, _ = resultado_req(rnf)
-    filas.append([rnf, RNF_CU.get(rnf, ""), DISENO_RNF[rnf], compactar(casos) or "—", prioridad_de(rnf), ESTADO_RNF[rnf]])
+    filas.append([rnf, RNF_CU.get(rnf, ""), DISENO_RNF[rnf], compactar(casos) or PRUEBAS_EXTRA_RNF.get(rnf, "—"),
+                  prioridad_de(rnf), ESTADO_RNF[rnf]])
 tabla("Matriz de trazabilidad de los RNF: decisión de diseño → pruebas → resultado.",
       ["RNF", "CU", "Diseño", "Pruebas", "Prior.", "Resultado"], filas, [1.3, 2.6, 4.4, 4.4, 1.4, 1.9], tam=7, colorear=(4, 5))
 h(2, "8.3 Un recorrido completo: RF15")

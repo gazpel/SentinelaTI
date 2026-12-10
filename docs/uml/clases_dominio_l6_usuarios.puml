@@ -1,0 +1,151 @@
+@startuml clases_dominio_l6_usuarios
+' SentinelaTI - Dominio final (L6), parte 1: seguridad, usuarios, auditoría y enumeraciones.
+' Refleja backend/app/dominio/usuarios.py, auditoria.py y enumeraciones.py
+' Render: java -jar plantuml.jar -graphvizdot <ruta>/dot.exe -tpng clases_dominio_l6_usuarios.puml
+!include estilo_clases_l4.iuml
+
+title Dominio final (L6) — seguridad, usuarios, auditoría y enumeraciones
+
+package "Seguridad y usuarios" {
+  abstract class Usuario <<modificada>> {
+    - idUsuario : UUID
+    - nombre : String
+    - correo : String {unique}
+    - hashContrasena : String
+    - activo : Boolean
+    - intentosFallidos : Integer
+    - bloqueadoHasta : DateTime [0..1]
+    + {abstract} rol() : Rol
+    + tienePermiso(p : Permiso) : Boolean
+    + estaBloqueado() : Boolean
+    + registrarIntentoFallido() : void
+    + registrarIngresoExitoso() : void
+    + desactivar() : void
+  }
+  class Tecnico {
+    + rol() : Rol
+  }
+  class Administrador {
+    + rol() : Rol
+  }
+  class Sesion <<modificada>> {
+    - idSesion : UUID
+    - tokenJWT : String
+    - fechaExpiracion : DateTime
+    + estaVigente() : Boolean
+  }
+  Usuario <|-- Tecnico
+  Tecnico <|-- Administrador
+  Sesion "0..*" --> "1" Usuario : de >
+}
+
+package "Auditoría" {
+  class EntradaBitacora <<modificada>> {
+    - fechaOrden : DateTime
+    - fechaResultado : DateTime [0..1]
+    - tipoAccion : TipoAccion
+    - descripcion : String
+    - estadoResultante : EstadoComando
+    - nombreUsuario : String
+    - nombreEquipo : String
+    - cerrada : Boolean = false
+    + cerrar(e : EstadoComando) : void
+    + esInmutable() : Boolean
+  }
+  class FiltroBitacora {
+    + equipo : UUID [0..1]
+    + usuario : UUID [0..1]
+    + tipoAccion : TipoAccion [0..1]
+    + desde : DateTime [0..1]
+    + hasta : DateTime [0..1]
+    + esValido() : Boolean
+  }
+  EntradaBitacora ..> FiltroBitacora
+}
+
+package "Enumeraciones" {
+  enum Rol {
+    Tecnico
+    Administrador
+  }
+  enum Permiso {
+    ConsultarParque
+    OrdenarAccion
+    Formatear
+    ConfigurarUmbrales
+    GestionarUsuarios
+    ConsultarBitacora
+  }
+  enum EstadoComando <<modificada>> {
+    Pendiente
+    Entregado
+    Ejecutado
+    Fallido
+    Cancelado
+    Expirado
+    Denegado
+  }
+  enum TipoAccion {
+    ReiniciarApagar
+    InstalarApp
+    ActualizarSO
+    Formatear
+    EscritorioRemoto
+    --
+    + permisoRequerido() : Permiso
+  }
+  enum DesenlaceAviso <<nueva>> {
+    EjecutarAhora
+    CuentaTerminada
+    Pospuesto
+    SinSesionAbierta
+  }
+  enum EstadoEquipo {
+    Normal
+    Advertencia
+    Critico
+    Desconectado
+  }
+  enum NivelAlerta {
+    Normal
+    Advertencia
+    Critico
+  }
+  enum Metrica {
+    CPU
+    RAM
+    Disco
+    Temperatura
+    HorasEncendido
+  }
+  enum ModoApagado {
+    Reiniciar
+    Apagar
+  }
+}
+
+class "Comando" as ComandoRef <<ref>>
+Usuario "1" -- "0..*" ComandoRef : ordena >
+EntradaBitacora "0..*" ..> "0..1" ComandoRef : documenta >
+Usuario ..> Permiso
+TipoAccion ..> Permiso
+
+note right of Sesion
+  AJ6: la sesión no se persiste; vive en el
+  JWT firmado. Desactivar al usuario la
+  invalida de inmediato (se revisa en cada
+  petición).
+end note
+note bottom of EntradaBitacora
+  AJ7: copia los nombres del usuario y del
+  equipo y referencia al comando sin clave
+  foránea: se escribe antes que el comando
+  (D11) y sigue legible aunque los datos
+  cambien (RNF12). Sin operaciones de
+  edición ni borrado.
+end note
+note bottom of EstadoComando
+  AJ5: Denegado solo lo usan las entradas
+  de bitácora de un intento sin permiso.
+end note
+@enduml

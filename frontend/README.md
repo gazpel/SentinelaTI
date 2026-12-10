@@ -1,7 +1,9 @@
 # SentinelaTI — Panel web
 
 Aplicación React (Vite) para técnicos y administradores de TI. Implementa los wireframes W1 y W2 del L4 y las
-vistas de alertas, acciones, bitácora, umbrales y usuarios.
+vistas de alertas, acciones, bitácora, umbrales y usuarios. Desde el L6, el detalle del equipo muestra el inventario
+y el estado de las actualizaciones, y permite instalar aplicaciones del catálogo, actualizar el SO y abrir una sesión
+remota simulada (`EscritorioRemoto.jsx`).
 
 | Carpeta | Contenido |
 |---|---|

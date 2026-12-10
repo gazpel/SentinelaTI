@@ -1,0 +1,120 @@
+@startuml clases_agente_l6
+' SentinelaTI - Diagrama de clases final del agente (L6). Refleja agent/sentinela_agente/
+' Render: java -jar plantuml.jar -graphvizdot <ruta>/dot.exe -tpng clases_agente_l6.puml
+!include estilo_clases_l4.iuml
+left to right direction
+skinparam ranksep 45
+
+title Diagrama de clases final (L6) — agente SentinelaTI
+
+package "Agente (servicio de Windows)" {
+  class ServicioSentinela <<nueva>> {
+    + SvcDoRun() : void
+    + SvcStop() : void
+  }
+  class AgenteSentinela <<modificada>> {
+    - intervaloReporteMin : Integer = 5
+    - intervaloComandosSeg : Integer = 60
+    - cicloDiarioHoras : Integer = 24
+    + iniciar() : void
+    + detener() : void
+    + enrolar(codigo : String) : Boolean
+    + cicloReporte() : void
+    + cicloDiario() : Boolean
+    + enviarInventario() : Boolean
+    + enviarEstadoSO() : Boolean
+    + cicloComandos() : void
+    + seleccionarEjecutor(t : TipoAccion) : EjecutorAccion
+    + ejecutarComando(o : OrdenComando) : ResultadoEjecucion
+  }
+  class RecolectorMetricas {
+    + componerLectura() : Lectura
+  }
+  class RecolectorInventario <<modificada>> {
+    + leerHardware() : DatosEquipo
+    + leerInventario() : Inventario
+    + leerAplicaciones() : AplicacionInstalada [0..*]
+  }
+  class RecolectorActualizaciones <<nueva>> {
+    + leerEstado() : EstadoActualizacionSO
+  }
+  class ColaLocalLecturas {
+    - retencionHoras : Integer = 72
+    + encolar(l : Lectura) : void
+    + pendientes() : Lectura [0..*]
+    + confirmarEnvio(l : Lectura) : void
+  }
+  class ClienteAPI <<modificada>> {
+    - verificar : Boolean | RutaCertificado
+    + postEnrolamiento(codigo, d : DatosEquipo) : String
+    + postLectura(l : Lectura) : Boolean
+    + postInventario(i : Inventario) : Boolean
+    + postEstadoSO(e : EstadoActualizacionSO) : Boolean
+    + getComandosPendientes() : OrdenComando [0..*]
+    + postResultado(id : UUID, r : ResultadoEjecucion) : Boolean
+  }
+  class AlmacenToken <<modificada>> {
+    + guardar(t : String) : void
+    + leer() : String [0..1]
+    + borrar() : void
+  }
+  class NotificadorUsuario <<modificada>> {
+    - segundosAviso : Integer = 300
+    - segundosPosposicion : Integer = 1800
+    + mostrarAviso(o : OrdenComando) : DesenlaceAviso
+  }
+  abstract class PresentadorAviso <<nueva>> {
+    + {abstract} presentar(titulo : String, segundos : Integer, permitirPosponer : Boolean) : DesenlaceAviso
+  }
+  class PresentadorVentana <<nueva>>
+  class PresentadorMensajeWTS <<nueva>>
+  class PresentadorConsola <<nueva>>
+  abstract class EjecutorAccion {
+    + {abstract} soporta(t : TipoAccion) : Boolean
+    + {abstract} ejecutar(o : OrdenComando) : ResultadoEjecucion
+  }
+  class EjecutorReinicioApagado
+  class EjecutorInstalacion <<modificada>> {
+    + {static} argumentos(identificador : String) : String [1..*]
+  }
+  class EjecutorSimulado <<modificada>>
+
+  ServicioSentinela "1" *-- "1" AgenteSentinela : ejecuta >
+  AgenteSentinela "1" *-- "1" RecolectorMetricas : usa >
+  AgenteSentinela "1" *-- "1" RecolectorInventario : usa >
+  AgenteSentinela "1" *-- "1" RecolectorActualizaciones : usa >
+  AgenteSentinela "1" *-- "1" ColaLocalLecturas : respalda en >
+  AgenteSentinela "1" *-- "1" ClienteAPI : comunica por >
+  AgenteSentinela "1" *-- "1" AlmacenToken : guarda token en >
+  AgenteSentinela "1" *-- "1" NotificadorUsuario : avisa con >
+  NotificadorUsuario "1" *-- "1" PresentadorAviso : muestra con >
+  PresentadorAviso <|-- PresentadorVentana
+  PresentadorAviso <|-- PresentadorMensajeWTS
+  PresentadorAviso <|-- PresentadorConsola
+  AgenteSentinela "1" o-- "1..*" EjecutorAccion : delega en >
+  EjecutorAccion <|-- EjecutorReinicioApagado
+  EjecutorAccion <|-- EjecutorInstalacion
+  EjecutorAccion <|-- EjecutorSimulado
+}
+
+artifact "ventana_aviso.py\n(proceso propio, wireframe W3)" as VENTANA
+artifact "bandeja.py\n(ícono de bandeja, RNF11)" as BANDEJA
+PresentadorVentana ..> VENTANA : lanza y lee el desenlace
+AgenteSentinela ..> BANDEJA : <<create>> en primer plano
+
+note bottom of PresentadorAviso
+  Estrategia (como los ejecutores): Ventana si el agente
+  corre en la sesión del usuario; MensajeWTS si corre
+  como servicio (sesión 0); Consola en pruebas.
+end note
+note bottom of AlmacenToken
+  RNF02/RNF01: el token se cifra con DPAPI
+  (token_agente.dat); el token en texto
+  del L5 se migra al primer arranque.
+end note
+note top of VENTANA
+  DEF-03: en el mismo proceso, la ventana
+  cerraba el agente. DEF-04: controles
+  nativos con texto accesible.
+end note
+@enduml

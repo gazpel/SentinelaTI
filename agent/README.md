@@ -1,17 +1,23 @@
 # SentinelaTI — Agente para Windows 10/11
 
-Recolecta CPU, RAM, discos, temperatura y horas encendido (RF02), las envía a la API con una cola local
-para cuando no hay red (RNF04) y ejecuta las órdenes remotas que consulta cada 60 s (RF08).
+Recolecta CPU, RAM, discos, temperatura y horas encendido cada 5 minutos (RF02), el inventario de hardware y
+aplicaciones (RF03) y el estado de Windows Update (RF04) cada 24 horas. Envía todo a la API con una cola local para
+cuando no hay red (RNF04), consulta las órdenes remotas cada 60 s y las ejecuta (RF08–RF12), avisando antes al
+usuario cuando la acción interrumpe su trabajo (RF15).
 
-| Módulo | Clase del L4 |
+| Módulo | Clase del diseño (L6) |
 |---|---|
-| `agente.py` | `AgenteSentinela` |
-| `recolectores.py` | `RecolectorMetricas`, `RecolectorInventario` |
-| `cola_local.py` | `ColaLocalLecturas` (SQLite) |
-| `cliente_api.py` | `ClienteAPI` |
-| `ejecutores.py` | `EjecutorAccion`, `EjecutorReinicioApagado`, `EjecutorSimulado` (patrón Estrategia) |
-| `notificador.py` | `NotificadorUsuario` (aviso en consola en el L5) |
-| `almacen_token.py` | `AlmacenToken` |
+| `agente.py` | `AgenteSentinela` (ciclos de reporte, diario y de órdenes) |
+| `recolectores.py` | `RecolectorMetricas`, `RecolectorInventario`, `RecolectorActualizaciones` |
+| `cola_local.py` | `ColaLocalLecturas` (SQLite, ≥ 72 h) |
+| `cliente_api.py` | `ClienteAPI` (HTTPS con el certificado de la organización) |
+| `ejecutores.py` | `EjecutorAccion`, `EjecutorReinicioApagado`, `EjecutorInstalacion` (winget), `EjecutorSimulado` — patrón Estrategia |
+| `notificador.py` | `NotificadorUsuario` y `PresentadorAviso` (ventana, mensaje de servicio o consola) — patrón Estrategia |
+| `ventana_aviso.py` | Ventana W3 del aviso, en un proceso propio con controles nativos de Windows |
+| `almacen_token.py` | `AlmacenToken` (token cifrado con DPAPI en `token_agente.dat`) |
+| `sesion_windows.py` | Sesión interactiva y mensajes a la sesión del usuario (WTS) |
+| `servicio_windows.py` | `ServicioSentinela`: el agente como servicio de Windows (RNF02) |
+| `bandeja.py` | Ícono permanente en la bandeja con la descripción de los datos recolectados (RNF11) |
 
 ## Ejecutar
 
@@ -21,13 +27,26 @@ Con la API corriendo (ver `backend/README.md`), desde `agent/`:
 ..\.venv\Scripts\python -m sentinela_agente --servidor http://localhost:8000 --codigo SENTINELA-DEMO-2026
 ```
 
-Opciones útiles: `--una-vez` (una lectura y una consulta de órdenes), `--intervalo 1` (minutos entre lecturas, 1–60),
-`--aviso 10` (segundos de cuenta regresiva antes de reiniciar), `--datos <carpeta>` (token y cola local;
-por defecto `%PROGRAMDATA%\SentinelaTI`).
+Opciones útiles: `--una-vez` (un ciclo de reporte, el ciclo diario y una consulta de órdenes), `--intervalo 1`
+(minutos entre lecturas, 1–60), `--aviso 10` y `--posposicion 20` (segundos del aviso y de la posposición; en
+producción 300 y 1800), `--sin-bandeja`, `--datos <carpeta>` (token y cola local; por defecto `%PROGRAMDATA%\SentinelaTI`).
+
+Con HTTPS y un certificado propio de la organización: `$env:SENTINELA_CERTIFICADO_SERVIDOR = "C:\ruta\servidor.pem"`.
+
+### Como servicio de Windows (RNF02)
+
+En una consola de administrador:
+
+```powershell
+.\instalar_servicio.ps1 -Servidor https://sentinela.organizacion.cl -Codigo <código de enrolamiento>
+```
+
+Registra el servicio `SentinelaTIAgente` (LocalSystem, inicio automático). El ícono de bandeja se inicia en cada
+sesión con `pythonw -m sentinela_agente.bandeja`.
 
 ### Modo seguro
 
-Por defecto el agente **no** reinicia ni apaga el equipo: registra el comando que habría ejecutado e informa el
+Por defecto el agente **no** reinicia, apaga ni instala: registra el comando que habría ejecutado e informa el
 resultado. Para que la acción sea real, **solo en la VM de pruebas**:
 
 ```powershell
@@ -40,9 +59,7 @@ $env:SENTINELA_ACCIONES_REALES = "1"
 ..\.venv\Scripts\python -m pytest
 ```
 
-28 pruebas; la API se simula con `httpx.MockTransport`, así que no hace falta el servidor.
-
-## Pendiente (L6)
-
-Instalación como servicio de Windows (RNF02), token protegido con DPAPI, ventana de aviso con «Posponer 30 minutos»
-e ícono de bandeja (RF15, RNF11), inventario de aplicaciones (RF03) y actualizaciones pendientes (RF04).
+80 pruebas (CP-29 a CP-33 y CP-47 a CP-57). La API se simula con `httpx.MockTransport`; las pruebas marcadas
+`windows` leen el equipo real (inventario contra un oráculo de PowerShell, Windows Update, DPAPI, la ventana del aviso
+y el ícono de bandeja). Las pruebas de integración y de sistema están en `integracion/` y `sistema/`; el plan completo
+está en `docs/L6`.

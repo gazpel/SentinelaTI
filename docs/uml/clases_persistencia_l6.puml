@@ -1,0 +1,101 @@
+@startuml clases_persistencia_l6
+' SentinelaTI - Contratos de persistencia (dominio) e implementaciones SQLAlchemy (infraestructura), L6
+' Refleja backend/app/dominio/repositorios.py e infraestructura/repositorios_sql.py
+' Render: java -jar plantuml.jar -graphvizdot <ruta>/dot.exe -tpng clases_persistencia_l6.puml
+!include estilo_clases_l4.iuml
+left to right direction
+
+title Contratos de persistencia (patrón Repositorio) e implementaciones SQL (L6)
+
+package "Capa de dominio — contratos" {
+  interface EquipoRepository {
+    + obtenerPorId(id : UUID) : Equipo [0..1]
+    + buscarPorNumeroSerie(serie : String) : Equipo [0..1]
+    + buscarPorToken(token : String) : Equipo [0..1]
+    + listarConFiltros(estado [0..1], texto [0..1], pagina, tamano) : Equipo [0..*] {ordered}
+    + contarPorEstado() : Map<EstadoEquipo, Integer>
+    + listarSinReporteDesde(limite : DateTime) : Equipo [0..*]
+    + guardar(e : Equipo) : void
+  }
+  interface LecturaRepository <<modificada>> {
+    + existe(e : Equipo, marca : DateTime) : Boolean
+    + agregar(e : Equipo, l : Lectura) : void
+    + historial(e, desde, hasta : DateTime) : Lectura [0..*]
+    + ultima(e : Equipo) : Lectura [0..1]
+  }
+  interface ComandoRepository <<modificada>> {
+    + guardar(c : Comando) : void
+    + obtenerPorId(id : UUID) : Comando [0..1]
+    + pendientesDe(e : Equipo) : Comando [0..*]
+    + vigentes() : Comando [0..*]
+    + listar(e [0..1], estado [0..1], limite) : Comando [0..*]
+  }
+  interface UsuarioRepository {
+    + obtenerPorCorreo(correo : String) : Usuario [0..1]
+    + obtenerPorId(id : UUID) : Usuario [0..1]
+    + listar() : Usuario [0..*]
+    + guardar(u : Usuario) : void
+  }
+  interface AlertaRepository <<modificada>> {
+    + abiertaDe(e : Equipo, m : Metrica [0..1]) : Alerta [0..1]
+    + listarAbiertas(pagina, tamano : Integer) : Alerta [0..*] {ordered}
+    + abiertasDeEquipo(e : Equipo) : Alerta [0..*]
+    + contarAbiertas() : Integer
+    + guardar(a : Alerta) : void
+  }
+  interface ConfiguracionRepository {
+    + obtener() : ConfiguracionUmbrales
+    + guardar(u : Umbral) : void
+  }
+  interface BitacoraRepository <<modificada>> {
+    + agregar(en : EntradaBitacora) : void
+    + deComando(id : UUID) : EntradaBitacora [0..1]
+    + cerrar(en : EntradaBitacora) : void
+    + buscar(f : FiltroBitacora, limite) : EntradaBitacora [0..*]
+  }
+  interface CatalogoRepository <<nueva>> {
+    + obtener() : CatalogoAplicaciones
+    + obtenerAplicacion(id : UUID) : AplicacionAprobada [0..1]
+    + guardar(a : AplicacionAprobada) : void
+  }
+}
+
+package "Capa de infraestructura (SQLAlchemy: PostgreSQL o SQLite)" {
+  class EquipoRepositorySql <<modificada>>
+  class LecturaRepositorySql <<modificada>>
+  class ComandoRepositorySql <<modificada>>
+  class UsuarioRepositorySql <<modificada>>
+  class AlertaRepositorySql <<modificada>>
+  class ConfiguracionRepositorySql <<modificada>>
+  class BitacoraRepositorySql <<modificada>>
+  class CatalogoRepositorySql <<nueva>>
+}
+
+EquipoRepository <|.. EquipoRepositorySql
+LecturaRepository <|.. LecturaRepositorySql
+ComandoRepository <|.. ComandoRepositorySql
+UsuarioRepository <|.. UsuarioRepositorySql
+AlertaRepository <|.. AlertaRepositorySql
+ConfiguracionRepository <|.. ConfiguracionRepositorySql
+BitacoraRepository <|.. BitacoraRepositorySql
+CatalogoRepository <|.. CatalogoRepositorySql
+
+note top of EquipoRepository
+  {ordered}: por severidad (Crítico, Advertencia,
+  Desconectado, Normal) y paginado, con un
+  máximo de 100 por página (RNF06, RNF08).
+end note
+note bottom of BitacoraRepository
+  Sin operaciones de edición ni de borrado:
+  cerrar() solo completa una entrada abierta
+  (RF14, RNF12).
+end note
+note bottom of CatalogoRepositorySql
+  AJ2: *RepositoryPg pasa a *RepositorySql:
+  la misma implementación sirve a PostgreSQL
+  (producción) y SQLite (desarrollo, AJ3).
+  AJ10: operaciones agregadas que necesitan
+  los servicios (existe, ultima, vigentes,
+  listar, abiertasDeEquipo, deComando).
+end note
+@enduml

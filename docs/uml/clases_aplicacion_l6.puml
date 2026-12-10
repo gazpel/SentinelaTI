@@ -1,0 +1,119 @@
+@startuml clases_aplicacion_l6
+' SentinelaTI - Servicios de aplicación finales (L6). Refleja backend/app/aplicacion/
+' Render: java -jar plantuml.jar -graphvizdot <ruta>/dot.exe -tpng clases_aplicacion_l6.puml
+!include estilo_clases_l4.iuml
+skinparam ranksep 60
+left to right direction
+
+title Servicios de aplicación finales (L6) y sus dependencias
+
+package "Capa de aplicación" {
+  class ParqueComputacional <<modificada>> {
+    + listar(s, estado [0..1], texto [0..1], pagina, tamano) : Equipo [0..*] {ordered}
+    + resumenPorEstado(s : Sesion) : Map<EstadoEquipo, Integer>
+    + detalle(s, id : UUID) : Equipo
+    + historial(s, id : UUID, rango : String) : Lectura [0..*]
+  }
+  class ServicioAutenticacion {
+    + iniciarSesion(correo : String, clave : String) : Sesion
+    + validarSesion(jwt : String) : Sesion
+    + autorizar(s : Sesion, p : Permiso) : void
+  }
+  class ServicioUsuarios {
+    + crearUsuario(s, nombre, correo, r : Rol, clave) : Usuario
+    + editarUsuario(s, id, nombre, r : Rol) : Usuario
+    + desactivarUsuario(s, id : UUID) : Usuario
+    + listar(s : Sesion) : Usuario [0..*]
+  }
+  class ServicioConfiguracion {
+    + definirUmbral(s, m : Metrica, adv, crit : Real) : Umbral
+    + obtenerConfiguracion() : ConfiguracionUmbrales
+  }
+  class ServicioEnrolamiento {
+    + enrolar(codigo : String, datos : DatosEquipo) : String
+    + validarCodigo(codigo : String) : Boolean
+    + buscarPorNumeroSerie(serie : String) : Equipo [0..1]
+    + autenticarAgente(token : String) : Equipo
+  }
+  class ServicioRecepcionDatos <<modificada>> {
+    + recibirLectura(token, l : Lectura) : Boolean
+    + recibirInventario(token, i : Inventario) : void
+    + recibirEstadoSO(token, e : EstadoActualizacionSO) : void
+  }
+  class ServicioDisponibilidad {
+    - intervalosTolerados : Integer = 3
+    + detectarDesconectados() : Equipo [0..*]
+  }
+  class GestorAlertas {
+    + evaluar(e : Equipo, l : Lectura, c) : Alerta [0..*]
+    + evaluarMetrica(l, m : Metrica, u : Umbral) : NivelAlerta
+    + registrarDesconexion(e : Equipo) : Alerta
+    + cerrarAlerta(a : Alerta) : void
+    + consultarAbiertas(s, pagina, tamano) : Alerta [0..*]
+    + contarAbiertas(s : Sesion) : Integer
+  }
+  class ServicioAcciones <<modificada>> {
+    + crearComando(s, idEquipo, t : TipoAccion, p) : Comando
+    + comandosPendientes(token : String) : OrdenComando [0..*]
+    + registrarResultado(token, id : UUID, r : ResultadoEjecucion) : Comando
+    + cancelar(s : Sesion, id : UUID) : Comando
+    + terminarSesion(s : Sesion, id : UUID) : Comando
+    + obtener(s : Sesion, id : UUID) : Comando
+    + aplicacionesAprobadas(s : Sesion) : AplicacionAprobada [0..*]
+    + listar(s, idEquipo [0..1], estado [0..1]) : Comando [0..*]
+    + expirarVencidos() : Comando [0..*]
+  }
+  class BitacoraAuditoria {
+    + registrarOrden(c : Comando, u : Usuario) : EntradaBitacora
+    + cerrarEntrada(c : Comando, e : EstadoComando) : EntradaBitacora
+    + registrarIntentoDenegado(u, e : Equipo, t : TipoAccion) : EntradaBitacora
+    + consultar(s : Sesion, f : FiltroBitacora) : EntradaBitacora [0..*]
+  }
+}
+
+package "Contratos de persistencia (dominio)" {
+  interface UsuarioRepository
+  interface ConfiguracionRepository
+  interface EquipoRepository
+  interface LecturaRepository
+  interface AlertaRepository
+  interface ComandoRepository
+  interface BitacoraRepository
+  interface CatalogoRepository <<nueva>>
+}
+
+ParqueComputacional ..> ServicioAutenticacion
+ServicioUsuarios ..> ServicioAutenticacion
+ServicioConfiguracion ..> ServicioAutenticacion
+ServicioAcciones ..> ServicioAutenticacion
+GestorAlertas .[norank].> ServicioAutenticacion
+ServicioRecepcionDatos ..> ServicioEnrolamiento : autenticarAgente
+ServicioAcciones ..> ServicioEnrolamiento : autenticarAgente
+ServicioRecepcionDatos ..> GestorAlertas : evaluar
+ServicioDisponibilidad ..> GestorAlertas : registrarDesconexion
+ServicioAcciones ..> BitacoraAuditoria
+
+ParqueComputacional ..> EquipoRepository
+ParqueComputacional ..> LecturaRepository
+ParqueComputacional ..> AlertaRepository
+ServicioAcciones ..> EquipoRepository
+ServicioRecepcionDatos ..> ConfiguracionRepository
+ServicioAutenticacion ..> UsuarioRepository
+ServicioUsuarios ..> UsuarioRepository
+ServicioConfiguracion ..> ConfiguracionRepository
+GestorAlertas ..> ConfiguracionRepository
+ServicioEnrolamiento ..> EquipoRepository
+ServicioRecepcionDatos ..> EquipoRepository
+ServicioDisponibilidad ..> EquipoRepository
+ServicioRecepcionDatos ..> LecturaRepository
+GestorAlertas ..> AlertaRepository
+ServicioAcciones ..> ComandoRepository
+ServicioAcciones ..> CatalogoRepository
+BitacoraAuditoria ..> BitacoraRepository
+
+note top of ParqueComputacional
+  AJ4: objeto de consulta de la capa de
+  aplicación (hay un solo parque; su
+  estado son los equipos).
+end note
+@enduml

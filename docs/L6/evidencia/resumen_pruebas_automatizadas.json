@@ -1,0 +1,36 @@
+{
+  "fecha": "2026-12-10T02:48:54",
+  "python": "3.14.3",
+  "suites": [
+    {
+      "suite": "backend",
+      "descripcion": "Unitarias e integración por capas del servidor (API, servicios, dominio, repositorios)",
+      "total": 156,
+      "aprobadas": 156,
+      "fallidas": 0,
+      "omitidas": 0,
+      "segundos": 58.2,
+      "ultima_linea": "156 passed in 55.52s"
+    },
+    {
+      "suite": "agent",
+      "descripcion": "Unitarias del agente y pruebas sobre el equipo Windows real",
+      "total": 80,
+      "aprobadas": 80,
+      "fallidas": 0,
+      "omitidas": 0,
+      "segundos": 30.4,
+      "ultima_linea": "80 passed in 28.40s"
+    },
+    {
+      "suite": "integracion",
+      "descripcion": "Integración agente ↔ API (procesos en memoria, red simulada)",
+      "total": 8,
+      "aprobadas": 8,
+      "fallidas": 0,
+      "omitidas": 0,
+      "segundos": 42.3,
+      "ultima_linea": "8 passed, 1 warning in 39.12s"
+    }
+  ]
+}

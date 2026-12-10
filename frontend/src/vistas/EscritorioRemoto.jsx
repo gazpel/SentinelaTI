@@ -65,7 +65,7 @@ export default function EscritorioRemoto() {
       {!esperando && !orden.sesionActiva && (
         <div className={`mensaje ${orden.estado === 'Ejecutado' ? 'exito' : 'error'}`} role="status">
           {orden.estado === 'Ejecutado'
-            ? `Sesión terminada. Inicio: ${fechaHora(orden.inicioSesion)} · fin: ${fechaHora(orden.fechaResultado)}. Quedó registrada en la bitácora.`
+            ? `Sesión terminada. Inicio: ${fechaHora(orden.inicioSesion)} · fin: ${fechaHora(orden.fechaResultado)} (quedó registrada en la bitácora).`
             : `La sesión no se realizó (${orden.estado}${orden.motivoFallo ? `: ${orden.motivoFallo}` : ''}).`}
           <div className="fila-botones"><Link className="boton" to={`/equipos/${id}`}>Volver al equipo</Link></div>
         </div>

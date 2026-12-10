@@ -1,0 +1,51 @@
+{
+  "fecha": "2026-12-10T02:36:42",
+  "equipo": "DESKTOP-ST9QQT0",
+  "resultados": [
+    {
+      "id": "ST-12a",
+      "requisitos": "RNF01, RF01",
+      "descripcion": "El agente se enrola por HTTPS con el certificado de la organización",
+      "aprobada": true,
+      "obtenido": "1 equipo(s) enrolado(s) por HTTPS; 17506 bytes capturados",
+      "observacion": ""
+    },
+    {
+      "id": "ST-12b",
+      "requisitos": "RNF01",
+      "descripcion": "Sin el certificado, el agente no confía en el servidor y no envía datos",
+      "aprobada": true,
+      "obtenido": "enrolado sin certificado: False; error de verificación en el registro: True",
+      "observacion": ""
+    },
+    {
+      "id": "ST-12c",
+      "requisitos": "RNF01",
+      "descripcion": "La API solo acepta TLS 1.2 o superior",
+      "aprobada": true,
+      "obtenido": "versión negociada: TLSv1.3; cliente limitado a TLS 1.1: rechazada (SSLError); HTTP sin cifrar: rechazado (RemoteProtocolError)",
+      "observacion": ""
+    },
+    {
+      "id": "ST-12d",
+      "requisitos": "RNF01, RNF05",
+      "descripcion": "Una captura del tráfico no muestra datos en texto plano",
+      "aprobada": true,
+      "obtenido": "se buscaron 25 textos conocidos (nombre del equipo, código de enrolamiento, campos JSON, cabecera de autorización y 20 aplicaciones) en 17506 bytes: encontrados ninguno",
+      "observacion": ""
+    },
+    {
+      "id": "ST-12e",
+      "requisitos": "RNF01",
+      "descripcion": "Sin token o con un token inválido, la API responde 401",
+      "aprobada": true,
+      "obtenido": "sin token: 401; token inválido: 401",
+      "observacion": ""
+    }
+  ],
+  "detalle": {
+    "bytes_capturados": 17506,
+    "tls": "TLSv1.3",
+    "tls11": "rechazada (SSLError)"
+  }
+}

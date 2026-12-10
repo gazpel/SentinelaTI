@@ -94,3 +94,14 @@ def test_cp38b_fechas_futuras_y_campos_extra_se_rechazan(cliente):
     assert cliente.post("/api/agente/estado-so", headers=h_ag, json=estado_so(ultima_hace=-timedelta(days=1))).status_code == 422
     assert cliente.post("/api/agente/estado-so", headers=h_ag, json=estado_so(hace=-timedelta(minutes=10))).status_code == 422
     assert cliente.post("/api/agente/estado-so", headers=h_ag, json=estado_so(kb=["KB5044284"])).status_code == 422
+
+
+@pytest.mark.parametrize("metodo, ruta", [
+    ("post", "/api/agente/lecturas"), ("post", "/api/agente/inventario"), ("post", "/api/agente/estado-so"),
+    ("post", "/api/agente/comandos/c-1/resultado"), ("get", "/api/agente/comandos/pendientes")])
+@pytest.mark.parametrize("cabecera", [{}, {"Authorization": "Bearer token-falso"}, {"Authorization": "Basic abc"}])
+def test_cp56_sin_token_valido_es_401_antes_de_validar_el_cuerpo(cliente, metodo, ruta, cabecera):
+    """RNF01, regresión de DEF-05: con un cuerpo inválido y sin token válido, la API respondía 422
+    (describiendo el formato esperado) en lugar de 401."""
+    kw = {"json": {"campo": "inválido"}} if metodo == "post" else {}
+    assert getattr(cliente, metodo)(ruta, headers=cabecera, **kw).status_code == 401

@@ -111,5 +111,11 @@ def sesion_actual(c: Contenedor = Depends(obtener_contenedor),
     return c.autenticacion.validar_sesion(_token_bearer(authorization))
 
 
-def token_agente(authorization: str | None = Header(default=None)) -> str | None:
-    return _token_bearer(authorization)
+def token_agente(c: Contenedor = Depends(obtener_contenedor),
+                 authorization: str | None = Header(default=None)) -> str:
+    """RNF01: el token se valida antes de leer el cuerpo de la petición, para que una petición sin token
+    válido reciba 401 y nunca un 422 que describa el formato esperado (defecto DEF-05). Los servicios
+    vuelven a autenticar al equipo con el mismo token dentro de su transacción."""
+    token = _token_bearer(authorization)
+    c.enrolamiento.autenticar_agente(token)
+    return token

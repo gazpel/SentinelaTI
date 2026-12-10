@@ -1,6 +1,6 @@
 """Pruebas del agente agregadas en el L6: RF15 (aviso con posposición), RF09 (instalación con winget),
 RF03/RF04 (ciclo diario y recolectores), RNF02 (token protegido) y RF10/RF12 (ejecutor simulado).
-Casos CP-47 a CP-55 (CP-54 y CP-55: regresión de los defectos DEF-03 y DEF-04). Las pruebas marcadas «windows» leen el equipo real (pruebas de integración)."""
+Casos CP-47 a CP-55 (CP-54 y CP-55: regresión de los defectos DEF-03 y DEF-04) y CP-57 (RNF11). Las pruebas marcadas «windows» leen el equipo real (pruebas de integración)."""
 import json
 import platform
 import subprocess
@@ -355,3 +355,34 @@ def test_cp55_botones_del_aviso_con_texto_accesible_y_operables(extra, boton, es
     win32gui.PostMessage(botones[boton][0], win32con.BM_CLICK, 0, 0)  # un botón deshabilitado lo ignora
     salida, _ = proc.communicate(timeout=60)
     assert salida.strip() == esperado
+
+
+# ---------------------------------------------------------------- CP-57: ícono de bandeja (RNF11, RNF05)
+
+def test_cp57_la_descripcion_lista_solo_los_datos_de_rf02_a_rf04():
+    from sentinela_agente.bandeja import DESCRIPCION
+    texto = DESCRIPCION.read_text(encoding="utf-8")
+    for dato in ("CPU", "RAM", "disco", "Temperatura", "Horas encendido", "número de serie", "dirección IP",
+                 "último usuario", "Aplicaciones instaladas", "actualizaciones pendientes"):
+        assert dato.lower() in texto.lower(), dato
+    for excluido in ("archivos", "correos", "sitios web", "teclado", "pantalla"):
+        assert excluido in texto  # aparecen en «Qué NO se recolecta»
+    assert "154 bis" in texto
+
+
+@windows
+def test_cp57b_el_icono_queda_visible_en_la_bandeja_con_su_menu():
+    from sentinela_agente import bandeja
+    icono = bandeja.iniciar_icono("https://sentinela.ejemplo")
+    try:
+        assert icono is not None
+        fin = time.monotonic() + 10
+        while not icono.visible and time.monotonic() < fin:
+            time.sleep(0.1)
+        assert icono.visible  # Windows aceptó el ícono en el área de notificación
+        textos = [str(item.text) for item in icono.menu.items if item.text]
+        assert bandeja.TEXTO_ICONO in textos and "¿Qué datos se recolectan?" in textos
+        assert next(i for i in icono.menu.items if i.default).text == "¿Qué datos se recolectan?"
+    finally:
+        if icono:
+            icono.stop()

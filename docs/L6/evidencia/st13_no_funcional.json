@@ -1,0 +1,56 @@
+{
+  "fecha": "2026-12-10T02:32:15",
+  "equipo": "DESKTOP-ST9QQT0",
+  "resultados": [
+    {
+      "id": "ST-13",
+      "requisitos": "RF09",
+      "descripcion": "Cada aplicación del catálogo aprobado existe en el repositorio de winget",
+      "aprobada": true,
+      "obtenido": "7-Zip (7zip.7zip): v26.06; Adobe Acrobat Reader (Adobe.Acrobat.Reader.64-bit): v26.003.22210; Google Chrome (Google.Chrome): v158.0.8127.108; LibreOffice (TheDocumentFoundation.LibreOffice): v26.8.3.1; Mozilla Firefox (Mozilla.Firefox): v162.0; Notepad++ (Notepad++.Notepad++): v8.9.9.1; VLC media player (VideoLAN.VLC): v3.0.24; Zoom Workplace (Zoom.Zoom): v7.2.51704",
+      "observacion": "Solo consulta (winget show); la instalación real se prueba en la VM (limitación declarada)."
+    }
+  ],
+  "detalle": {
+    "7-Zip": {
+      "id": "7zip.7zip",
+      "existe": true,
+      "version": "26.06"
+    },
+    "Adobe Acrobat Reader": {
+      "id": "Adobe.Acrobat.Reader.64-bit",
+      "existe": true,
+      "version": "26.003.22210"
+    },
+    "Google Chrome": {
+      "id": "Google.Chrome",
+      "existe": true,
+      "version": "158.0.8127.108"
+    },
+    "LibreOffice": {
+      "id": "TheDocumentFoundation.LibreOffice",
+      "existe": true,
+      "version": "26.8.3.1"
+    },
+    "Mozilla Firefox": {
+      "id": "Mozilla.Firefox",
+      "existe": true,
+      "version": "162.0"
+    },
+    "Notepad++": {
+      "id": "Notepad++.Notepad++",
+      "existe": true,
+      "version": "8.9.9.1"
+    },
+    "VLC media player": {
+      "id": "VideoLAN.VLC",
+      "existe": true,
+      "version": "3.0.24"
+    },
+    "Zoom Workplace": {
+      "id": "Zoom.Zoom",
+      "existe": true,
+      "version": "7.2.51704"
+    }
+  }
+}

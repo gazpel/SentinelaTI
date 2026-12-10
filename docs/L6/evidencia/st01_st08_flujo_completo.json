@@ -1,0 +1,104 @@
+{
+  "fecha": "2026-12-10T02:26:22",
+  "equipo": "DESKTOP-ST9QQT0",
+  "aprobadas": 12,
+  "total": 12,
+  "resultados": [
+    {
+      "id": "ST-01a",
+      "requisitos": "RF01",
+      "descripcion": "El equipo real aparece en el listado antes de 5 minutos",
+      "aprobada": true,
+      "obtenido": "1 equipo(s) en 30.4 s",
+      "observacion": ""
+    },
+    {
+      "id": "ST-01b",
+      "requisitos": "RF02",
+      "descripcion": "La lectura del equipo real trae los 5 campos (temperatura nula = no disponible)",
+      "aprobada": true,
+      "obtenido": "CPU 46.4 %, RAM 91.8 %, 3 disco(s), temperatura no disponible",
+      "observacion": ""
+    },
+    {
+      "id": "ST-01c",
+      "requisitos": "RF03",
+      "descripcion": "El inventario coincide con «Aplicaciones instaladas» de Windows",
+      "aprobada": true,
+      "obtenido": "107 aplicaciones en el servidor; Windows lista 107",
+      "observacion": ""
+    },
+    {
+      "id": "ST-01d",
+      "requisitos": "RF04",
+      "descripcion": "Pendientes y última actualización coinciden con Windows Update",
+      "aprobada": true,
+      "obtenido": "servidor: 4 pendientes, última 2026-12-09T23:50:45Z; Windows Update: 4, 2026-12-09 23:50:45+00:00",
+      "observacion": ""
+    },
+    {
+      "id": "ST-02a",
+      "requisitos": "RF15",
+      "descripcion": "Aviso W3 con cuenta regresiva y «Posponer» una sola vez",
+      "aprobada": true,
+      "obtenido": "botones del 1.er aviso: {'Ejecutar ahora': True, 'Posponer 30 minutos': True}; «Posponer» lo cerró: True; botones del 2.º: {'Ejecutar ahora': True, 'Ya se pospuso una vez': False}; el aviso reapareció a los 8.7 s (posposición de prueba: 8 s); un 2.º «Posponer» fue ignorado: True; desenlace registrado: Pospuesto",
+      "observacion": ""
+    },
+    {
+      "id": "ST-02b",
+      "requisitos": "RF08, RF14",
+      "descripcion": "El reinicio se ejecuta (modo seguro) dentro de 2 min, descontando el aviso",
+      "aprobada": true,
+      "obtenido": "estado Ejecutado; entrega→resultado 19.3 s, de ellos 18.5 s de aviso y posposición; neto 0.7 s",
+      "observacion": "Modo seguro: shutdown.exe no se invoca en el equipo de desarrollo (salvaguarda del L1)."
+    },
+    {
+      "id": "ST-03",
+      "requisitos": "RF15, RF08",
+      "descripcion": "«Ejecutar ahora» no espera la cuenta regresiva",
+      "aprobada": true,
+      "obtenido": "estado Ejecutado, desenlace EjecutarAhora, ciclo del agente 13.1 s",
+      "observacion": ""
+    },
+    {
+      "id": "ST-04",
+      "requisitos": "RF09, RF03",
+      "descripcion": "Instalación desde el catálogo; una aplicación fuera de él se rechaza",
+      "aprobada": true,
+      "obtenido": "fuera del catálogo → 422; orden Ejecutado (sin error); inventario reenviado: True",
+      "observacion": "Modo seguro: el agente registra el comando winget sin ejecutarlo; que la aplicación aparezca en el inventario se verificó en integración (IT-04) y queda pendiente en una VM."
+    },
+    {
+      "id": "ST-05",
+      "requisitos": "RF10, RF15",
+      "descripcion": "Actualización simulada: Pendiente → Entregado → Ejecutado, con aviso",
+      "aprobada": true,
+      "obtenido": "estados ['Pendiente', 'Ejecutado'], entregada 2026-12-10T05:25:37.264081Z, simulada True, aviso CuentaTerminada",
+      "observacion": ""
+    },
+    {
+      "id": "ST-06",
+      "requisitos": "RF12",
+      "descripcion": "Sesión remota simulada: el equipo la acepta y el técnico la termina",
+      "aprobada": true,
+      "obtenido": "sesión activa tras el sondeo: True; inicio 2026-12-10T05:26:07.752883Z, fin 2026-12-10T05:26:09.837245Z",
+      "observacion": ""
+    },
+    {
+      "id": "ST-07",
+      "requisitos": "RF11, RNF07",
+      "descripcion": "Formateo solo con rol Administrador y nombre exacto; funciones exclusivas → 403",
+      "aprobada": true,
+      "obtenido": "Técnico → 403; nombre en minúsculas → 422; Administrador → Ejecutado (simulado); Técnico en usuarios/umbrales → [403, 403]",
+      "observacion": ""
+    },
+    {
+      "id": "ST-08",
+      "requisitos": "RF14, RF18, RNF12",
+      "descripcion": "Una entrada completa por orden; filtros; la API no permite editar ni borrar",
+      "aprobada": true,
+      "obtenido": "6 órdenes → 6 entradas (+1 intento denegado); todas cerradas y completas: True; métodos sobre /bitacora: ['GET']; filtro InstalarApp → 1",
+      "observacion": ""
+    }
+  ]
+}

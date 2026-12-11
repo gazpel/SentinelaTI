@@ -1,0 +1,64 @@
+@startuml secuencia_cu08_l6_aviso
+' SentinelaTI - CU08 "Avisar al usuario final" (L6): cuenta regresiva y posposición única (RF15)
+' Refleja agent/sentinela_agente/notificador.py y ventana_aviso.py. Lo verifican CP-47, CP-54, CP-55, ST-02 y ST-03.
+' Render: java -jar plantuml.jar -tpng secuencia_cu08_l6_aviso.puml
+!include estilo_secuencia_l4.iuml
+
+title CU08 (L6) — aviso al usuario con posposición única
+
+box "Equipo cliente" #FFFFFF
+  participant "ag:Agente\nSentinela" as AG
+  participant ":Notificador\nUsuario" as NOT
+  participant ":Presentador\nVentana" as PV
+  boundary "ventana_aviso\n(proceso propio)" as VW
+  actor "Usuario final" as U
+end box
+participant ":Servicio\nAcciones" as SA
+
+autonumber "<b>0"
+
+AG -> NOT : mostrarAviso(o)
+activate NOT
+alt sin sesión de usuario abierta (CU08 1a)
+  NOT --> AG : SinSesionAbierta
+else hay sesión
+  NOT -> PV : presentar(titulo, 300,\npermitirPosponer = true)
+  activate PV
+  PV -> VW : inicia el proceso:\nventana_aviso titulo 300
+  VW -> U : W3: acción, cuenta\nregresiva y dos botones
+  alt pulsa «Ejecutar ahora»
+    U -> VW : Ejecutar ahora
+    VW --> PV : EjecutarAhora
+  else termina la cuenta regresiva
+    VW --> PV : CuentaTerminada
+  else pulsa «Posponer 30 minutos» (CU08 2a)
+    U -> VW : Posponer 30 minutos
+    VW --> PV : Pospuesto
+  end
+  PV --> NOT : desenlace
+  deactivate PV
+  opt desenlace = Pospuesto
+    NOT -> NOT : esperar(1800 s)
+    NOT -> PV : presentar(titulo, 300,\npermitirPosponer = false)
+    activate PV
+    PV -> VW : ... titulo 300 --sin-posponer
+    VW -> U : W3 con «Ya se pospuso\nuna vez» deshabilitado
+    VW --> PV : EjecutarAhora | CuentaTerminada
+    PV --> NOT : (se ignora: queda\nel desenlace Pospuesto)
+    deactivate PV
+  end
+  NOT --> AG : desenlace : DesenlaceAviso
+end
+deactivate NOT
+AG -> AG : ejecutarComando(o)
+AG -> SA : registrarResultado(token, o.idComando, r)\n[r.desenlaceAviso = desenlace]
+SA -> SA : c.registrarAviso(desenlace)
+
+note over PV, VW
+  Si la ventana no puede mostrarse,
+  presentar() espera el resto de la
+  cuenta regresiva y devuelve
+  CuentaTerminada: la acción nunca
+  se adelanta.
+end note
+@enduml

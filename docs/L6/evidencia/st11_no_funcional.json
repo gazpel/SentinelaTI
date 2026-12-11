@@ -1,0 +1,44 @@
+{
+  "fecha": "2026-12-10T02:36:42",
+  "equipo": "DESKTOP-ST9QQT0",
+  "resultados": [
+    {
+      "id": "ST-11",
+      "requisitos": "RNF08, RF05",
+      "descripcion": "El listado de equipos responde en 3 s o menos con 200 equipos",
+      "aprobada": true,
+      "obtenido": "200 equipos; primera página (25, como el panel): mediana 10 ms, máximo 32 ms; filtro Crítico: mediana 9 ms, máximo 13 ms; búsqueda por texto: mediana 12 ms, máximo 15 ms; última página (8 de 8): mediana 10 ms, máximo 25 ms; página máxima (100 equipos): mediana 21 ms, máximo 40 ms",
+      "observacion": "Tiempo de la API medido desde el cliente (20 repeticiones). La carga en el navegador se mide aparte."
+    }
+  ],
+  "detalle": {
+    "base": "C:\\Users\\Felipe\\AppData\\Local\\Temp\\st11_vwam1j00\\rnf08.sqlite3",
+    "tiempos": {
+      "primera página (25, como el panel)": {
+        "mediana_ms": 10,
+        "maximo_ms": 32,
+        "total": 200
+      },
+      "filtro Crítico": {
+        "mediana_ms": 9,
+        "maximo_ms": 13,
+        "total": 2
+      },
+      "búsqueda por texto": {
+        "mediana_ms": 12,
+        "maximo_ms": 15,
+        "total": 28
+      },
+      "última página (8 de 8)": {
+        "mediana_ms": 10,
+        "maximo_ms": 25,
+        "total": 200
+      },
+      "página máxima (100 equipos)": {
+        "mediana_ms": 21,
+        "maximo_ms": 40,
+        "total": 200
+      }
+    }
+  }
+}

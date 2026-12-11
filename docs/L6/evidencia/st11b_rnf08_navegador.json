@@ -1,0 +1,32 @@
+{
+  "fecha": "2026-12-10T02:38:26",
+  "equipo": "DESKTOP-ST9QQT0",
+  "resultados": [
+    {
+      "id": "ST-11b",
+      "requisitos": "RNF08, RF05, RNF06",
+      "descripcion": "El panel muestra el listado con 200 equipos en 3 s o menos (navegador)",
+      "aprobada": true,
+      "obtenido": "Recarga completa: respuesta del listado a los 173 ms del inicio de la navegación, 25 filas visibles; navegación Bitácora → Parque hasta ver las 25 filas y el total 200: mediana 592 ms, máximo 689 ms (10 repeticiones)",
+      "observacion": "Base de demostración con 200 equipos (sembrar_demo --equipos 200), API y panel locales, Chromium del entorno de desarrollo."
+    }
+  ],
+  "detalle": {
+    "navegacion_ms": [
+      689,
+      590,
+      594,
+      588,
+      599,
+      587,
+      587,
+      595,
+      589,
+      598
+    ],
+    "recarga": {
+      "domContentLoaded_ms": 117,
+      "listado_fin_ms": 173
+    }
+  }
+}

@@ -95,3 +95,12 @@ class TipoAccion(str, Enum):
 class ModoApagado(str, Enum):
     REINICIAR = "Reiniciar"
     APAGAR = "Apagar"
+
+
+class DesenlaceAviso(str, Enum):
+    """Cómo terminó el aviso al usuario final (CU08, RF15). Lo informa el agente con el resultado."""
+
+    EJECUTAR_AHORA = "EjecutarAhora"
+    CUENTA_TERMINADA = "CuentaTerminada"
+    POSPUESTO = "Pospuesto"  # pospuso una vez 30 min y luego terminó la segunda cuenta regresiva
+    SIN_SESION_ABIERTA = "SinSesionAbierta"

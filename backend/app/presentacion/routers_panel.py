@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.dominio.acciones import Comando
+from app.dominio.acciones import Comando, ComandoEscritorioRemoto
 from app.dominio.auditoria import EntradaBitacora, FiltroBitacora
 from app.dominio.enumeraciones import EstadoComando, EstadoEquipo, Metrica, Permiso, TipoAccion
 from app.dominio.monitoreo import RANGOS_UMBRAL, Alerta, Equipo, Lectura, Umbral
@@ -52,7 +52,9 @@ def comando_json(c: Comando) -> E.ComandoSalida:
         id_comando=c.id_comando, id_equipo=c.equipo_id, nombre_equipo=c.equipo.nombre, tipo=c.tipo(),
         descripcion=c.descripcion(), estado=c.estado, simulado=c.simulado, ordenado_por=c.usuario.nombre,
         fecha_orden=c.fecha_orden, fecha_entrega=c.fecha_entrega, fecha_resultado=c.fecha_resultado,
-        motivo_fallo=c.motivo_fallo)
+        motivo_fallo=c.motivo_fallo, inicio_sesion=c.inicio_sesion,
+        sesion_activa=isinstance(c, ComandoEscritorioRemoto) and c.sesion_activa(),
+        desenlace_aviso=c.aviso.desenlace if c.aviso else None)
 
 
 def entrada_json(en: EntradaBitacora) -> E.EntradaBitacoraSalida:
@@ -95,7 +97,10 @@ def detalle_equipo(id_equipo: str, s: Sesion = Depends(sesion_actual), c: Conten
     return E.EquipoDetalle(
         **base, numero_serie=equipo.numero_serie, modelo=equipo.modelo,
         sistema_operativo=equipo.sistema_operativo, fecha_enrolamiento=equipo.fecha_enrolamiento,
-        ultima_lectura=lectura_json(ultima) if ultima else None, alertas_abiertas=[alerta_json(a) for a in alertas])
+        ultima_lectura=lectura_json(ultima) if ultima else None, alertas_abiertas=[alerta_json(a) for a in alertas],
+        inventario=E.InventarioSalida.model_validate(equipo.inventario) if equipo.inventario else None,
+        estado_actualizacion_so=(E.EstadoActualizacionSalida.model_validate(equipo.estado_actualizacion_so)
+                                 if equipo.estado_actualizacion_so else None))
 
 
 @router.get("/equipos/{id_equipo}/lecturas", response_model=list[E.LecturaSalida])
@@ -104,11 +109,12 @@ def historial_equipo(id_equipo: str, rango: str = "24h",
     return [lectura_json(l) for l in c.parque.historial(s, id_equipo, rango)]
 
 
-# ------------------------------------------------------------------ acciones (RF08, RF11)
+# ------------------------------------------------------------------ acciones (RF08 a RF12)
 @router.post("/equipos/{id_equipo}/comandos", response_model=E.ComandoSalida, status_code=status.HTTP_201_CREATED)
 def ordenar_accion(id_equipo: str, datos: E.ComandoEntrada,
                    s: Sesion = Depends(sesion_actual), c: Contenedor = Depends(obtener_contenedor)):
-    parametros = {k: v for k, v in {"modo": datos.modo, "nombreConfirmado": datos.nombre_confirmado}.items() if v}
+    parametros = {k: v for k, v in {"modo": datos.modo, "nombreConfirmado": datos.nombre_confirmado,
+                                     "idAplicacion": datos.id_aplicacion}.items() if v}
     return comando_json(c.acciones.crear_comando(s, id_equipo, datos.tipo, parametros))
 
 
@@ -118,9 +124,27 @@ def listar_comandos(equipo: str | None = None, estado: EstadoComando | None = No
     return [comando_json(x) for x in c.acciones.listar(s, equipo, estado)]
 
 
+@router.get("/comandos/{id_comando}", response_model=E.ComandoSalida)
+def obtener_comando(id_comando: str, s: Sesion = Depends(sesion_actual), c: Contenedor = Depends(obtener_contenedor)):
+    return comando_json(c.acciones.obtener(s, id_comando))
+
+
 @router.post("/comandos/{id_comando}/cancelar", response_model=E.ComandoSalida)
 def cancelar_comando(id_comando: str, s: Sesion = Depends(sesion_actual), c: Contenedor = Depends(obtener_contenedor)):
     return comando_json(c.acciones.cancelar(s, id_comando))
+
+
+@router.post("/comandos/{id_comando}/terminar-sesion", response_model=E.ComandoSalida)
+def terminar_sesion_remota(id_comando: str, s: Sesion = Depends(sesion_actual),
+                           c: Contenedor = Depends(obtener_contenedor)):
+    """RF12: fin de la sesión de escritorio remoto simulada."""
+    return comando_json(c.acciones.terminar_sesion(s, id_comando))
+
+
+@router.get("/catalogo", response_model=list[E.AplicacionAprobadaSalida])
+def catalogo(s: Sesion = Depends(sesion_actual), c: Contenedor = Depends(obtener_contenedor)):
+    """RF09: aplicaciones aprobadas que se pueden instalar."""
+    return [E.AplicacionAprobadaSalida.model_validate(a) for a in c.acciones.aplicaciones_aprobadas(s)]
 
 
 # ------------------------------------------------------------------ alertas (RF16)

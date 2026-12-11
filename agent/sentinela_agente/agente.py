@@ -1,9 +1,11 @@
 """AgenteSentinela (L4) — coordina recolección, envío con cola local y ejecución de órdenes.
 
-Secuencias que implementa: secuencia_cu02_l4_recepcion (ciclo_reporte),
-secuencia_cu02_l4_sin_conexion (cola local) y secuencia_cu07_l4_ejecucion
-(ciclo_comandos → seleccionar_ejecutor → ejecutar_comando).
+Secuencias que implementa: secuencia_cu02_l4_recepcion (ciclo_reporte y, desde
+el L6, ciclo_diario con el inventario y las actualizaciones), secuencia_cu02_l4_sin_conexion
+(cola local) y secuencia_cu07_l4_ejecucion (ciclo_comandos → seleccionar_ejecutor →
+ejecutar_comando, con el aviso de CU08 y su desenlace).
 """
+import dataclasses
 import logging
 import threading
 import time
@@ -12,12 +14,14 @@ from .almacen_token import AlmacenToken
 from .cliente_api import ClienteAPI, ErrorRed, ErrorServidor, TokenRechazado
 from .cola_local import ColaLocalLecturas
 from .config import ConfiguracionAgente
-from .ejecutores import EjecutorAccion, EjecutorReinicioApagado, EjecutorSimulado
+from .ejecutores import EjecutorAccion, EjecutorInstalacion, EjecutorReinicioApagado, EjecutorSimulado
 from .modelo import OrdenComando, ResultadoEjecucion, TipoAccion
 from .notificador import NotificadorUsuario
-from .recolectores import RecolectorInventario, RecolectorMetricas
+from .recolectores import RecolectorActualizaciones, RecolectorInventario, RecolectorMetricas
 
 log = logging.getLogger("sentinela.agente")
+
+REINTENTO_DIARIO_SEG = 15 * 60  # si el reporte diario no llegó, se reintenta en 15 minutos
 
 
 class SinEjecutor(Exception):
@@ -28,16 +32,20 @@ class AgenteSentinela:
     def __init__(self, cfg: ConfiguracionAgente, cliente: ClienteAPI | None = None,
                  recolector: RecolectorMetricas | None = None, inventario: RecolectorInventario | None = None,
                  cola: ColaLocalLecturas | None = None, notificador: NotificadorUsuario | None = None,
-                 almacen: AlmacenToken | None = None, ejecutores: list[EjecutorAccion] | None = None):
+                 almacen: AlmacenToken | None = None, ejecutores: list[EjecutorAccion] | None = None,
+                 actualizaciones: RecolectorActualizaciones | None = None):
         cfg.carpeta_datos.mkdir(parents=True, exist_ok=True)
         self.cfg = cfg
         self.almacen = almacen or AlmacenToken(cfg.carpeta_datos)
-        self.cliente = cliente or ClienteAPI(cfg.url_servidor, self.almacen.leer())
+        self.cliente = cliente or ClienteAPI(cfg.url_servidor, self.almacen.leer(),
+                                             verificar=cfg.certificado_servidor or True)
         self.recolector = recolector or RecolectorMetricas()
         self.inventario = inventario or RecolectorInventario()
+        self.actualizaciones = actualizaciones or RecolectorActualizaciones()
         self.cola = cola or ColaLocalLecturas(cfg.carpeta_datos / "cola_local.sqlite3")
-        self.notificador = notificador or NotificadorUsuario(cfg.segundos_aviso)
-        self.ejecutores = ejecutores or [EjecutorReinicioApagado(cfg.acciones_reales), EjecutorSimulado()]
+        self.notificador = notificador or NotificadorUsuario.para_este_equipo(cfg.segundos_aviso, cfg.segundos_posposicion)
+        self.ejecutores = ejecutores or [EjecutorReinicioApagado(cfg.acciones_reales),
+                                         EjecutorInstalacion(cfg.acciones_reales), EjecutorSimulado()]
         self.intervalo_reporte_seg = cfg.intervalo_reporte_min * 60
         self._detener = threading.Event()
 
@@ -46,12 +54,15 @@ class AgenteSentinela:
         self.notificador.mostrar_icono_bandeja()
         if not self.cliente.token:
             self.enrolar(self.cfg.codigo_enrolamiento)
-        proximo_reporte = proximo_sondeo = 0.0
+        proximo_reporte = proximo_sondeo = proximo_diario = 0.0
         while not self._detener.is_set():
             ahora = time.monotonic()
             if ahora >= proximo_reporte:
                 self.ciclo_reporte()
                 proximo_reporte = ahora + self.intervalo_reporte_seg
+            if ahora >= proximo_diario:  # CU02 1a: al iniciar (y enrolarse) y luego cada 24 h
+                completo = self.ciclo_diario()
+                proximo_diario = ahora + (self.cfg.segundos_ciclo_diario if completo else REINTENTO_DIARIO_SEG)
             if ahora >= proximo_sondeo:
                 self.ciclo_comandos()
                 proximo_sondeo = ahora + self.cfg.intervalo_comandos_seg
@@ -85,6 +96,31 @@ class AgenteSentinela:
             except TokenRechazado:
                 self._reenrolar()
         self.cola.encolar(lectura)
+
+    # ---- inventario y actualizaciones (CU02 1a, RF03, RF04) ---------------------
+    def ciclo_diario(self) -> bool:
+        """Devuelve True si ambos reportes llegaron al servidor."""
+        return self.enviar_inventario() & self.enviar_estado_so()
+
+    def enviar_inventario(self) -> bool:
+        return self._enviar_reporte("inventario", lambda: self.cliente.post_inventario(self.inventario.leer_inventario()))
+
+    def enviar_estado_so(self) -> bool:
+        return self._enviar_reporte("estado de las actualizaciones",
+                                    lambda: self.cliente.post_estado_so(self.actualizaciones.leer_estado()))
+
+    def _enviar_reporte(self, nombre: str, enviar) -> bool:
+        try:
+            enviar()
+            log.info("Se envió el %s.", nombre)
+            return True
+        except TokenRechazado:
+            self._reenrolar()
+        except (ErrorRed, ErrorServidor) as error:
+            log.warning("No se pudo enviar el %s: %s", nombre, error)
+        except Exception:  # un fallo al leer el equipo no debe detener el agente
+            log.exception("Falló la lectura del %s", nombre)
+        return False
 
     def _reenviar_pendientes(self) -> bool:
         """Devuelve True si la cola quedó vacía."""
@@ -131,13 +167,17 @@ class AgenteSentinela:
 
     def ejecutar_comando(self, o: OrdenComando) -> ResultadoEjecucion:
         log.info("Orden recibida: %s %s", o.tipo.value, o.parametros)
+        desenlace = None
         try:
             ejecutor = self.seleccionar_ejecutor(o.tipo)
             if o.interrumpe_uso:  # <<include>> CU08 (RF15)
-                self.notificador.mostrar_aviso(o)
+                desenlace = self.notificador.mostrar_aviso(o)
             resultado = ejecutor.ejecutar(o)
         except Exception as error:
             resultado = ResultadoEjecucion(False, str(error))
+        resultado = dataclasses.replace(resultado, desenlace_aviso=desenlace)
+        if o.tipo is TipoAccion.INSTALAR_APP and resultado.exito:
+            self.enviar_inventario()  # CU07 1b: el técnico ve la aplicación en el inventario
         try:
             self.cliente.post_resultado(o.id_comando, resultado)
         except (ErrorRed, ErrorServidor, TokenRechazado) as error:

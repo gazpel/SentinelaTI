@@ -1,0 +1,55 @@
+@startuml clases_agente_l6_ordenes
+allowmixing
+' SentinelaTI - Diagrama de clases final del agente (L6), parte 2: órdenes remotas y aviso al usuario.
+' Refleja agent/sentinela_agente/ejecutores.py, notificador.py y ventana_aviso.py.
+' Render: java -jar plantuml.jar -graphvizdot <ruta>/dot.exe -tpng clases_agente_l6_ordenes.puml
+!include estilo_clases_l4.iuml
+skinparam nodesep 14
+skinparam ranksep 35
+
+title Agente final (L6), parte 2: órdenes remotas y aviso al usuario
+
+package "Agente (servicio de Windows)" {
+  class AgenteSentinela <<ref>>
+  abstract class EjecutorAccion {
+    + {abstract} soporta(t : TipoAccion) : Boolean
+    + {abstract} ejecutar(o : OrdenComando) : ResultadoEjecucion
+  }
+  class EjecutorReinicioApagado
+  class EjecutorInstalacion <<modificada>> {
+    + {static} argumentos(identificador : String) : String [1..*]
+  }
+  class EjecutorSimulado <<modificada>>
+  class NotificadorUsuario <<modificada>> {
+    - segundosAviso : Integer = 300
+    - segundosPosposicion : Integer = 1800
+    + mostrarAviso(o : OrdenComando) : DesenlaceAviso
+  }
+  abstract class PresentadorAviso <<nueva>> {
+    + {abstract} presentar(titulo : String,\n    segundos : Integer, permitirPosponer : Boolean) : DesenlaceAviso
+  }
+  class PresentadorVentana <<nueva>>
+  class PresentadorMensajeWTS <<nueva>>
+  class PresentadorConsola <<nueva>>
+
+  AgenteSentinela "1" o-- "1..*" EjecutorAccion : delega en >
+  AgenteSentinela "1" *-- "1" NotificadorUsuario : avisa con >
+  EjecutorAccion <|-- EjecutorReinicioApagado
+  EjecutorAccion <|-- EjecutorInstalacion
+  EjecutorAccion <|-- EjecutorSimulado
+  NotificadorUsuario "1" *-- "1" PresentadorAviso : muestra con >
+  PresentadorAviso <|-- PresentadorVentana
+  PresentadorAviso <|-- PresentadorMensajeWTS
+  PresentadorAviso <|-- PresentadorConsola
+}
+
+artifact "ventana_aviso.py\n(proceso propio, W3)" as VENTANA
+PresentadorVentana ..> VENTANA : lanza y lee\nel desenlace
+
+note bottom of VENTANA
+  DEF-03: en el mismo proceso,
+  la ventana cerraba el agente.
+  DEF-04: controles nativos
+  con texto accesible.
+end note
+@enduml

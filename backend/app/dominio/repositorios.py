@@ -2,12 +2,12 @@
 
 El dominio y los servicios dependen solo de estas interfaces; las
 implementaciones con SQLAlchemy están en app/infraestructura/repositorios_sql.py
-(inversión de dependencias). Solo se declaran las operaciones que usa el L5.
+(inversión de dependencias). Solo se declaran las operaciones que usan los servicios.
 """
 from abc import ABC, abstractmethod
 from datetime import datetime
 
-from .acciones import Comando
+from .acciones import AplicacionAprobada, CatalogoAplicaciones, Comando
 from .auditoria import EntradaBitacora, FiltroBitacora
 from .enumeraciones import EstadoComando, EstadoEquipo, Metrica
 from .monitoreo import Alerta, ConfiguracionUmbrales, Equipo, Lectura, Umbral
@@ -100,3 +100,14 @@ class BitacoraRepository(ABC):
     def cerrar(self, en: EntradaBitacora) -> None: ...
     @abstractmethod
     def buscar(self, f: FiltroBitacora, limite: int) -> list[EntradaBitacora]: ...
+
+
+class CatalogoRepository(ABC):
+    """Catálogo de aplicaciones aprobadas (RF09, L6)."""
+
+    @abstractmethod
+    def obtener(self) -> CatalogoAplicaciones: ...
+    @abstractmethod
+    def obtener_aplicacion(self, id_aplicacion: str) -> AplicacionAprobada | None: ...
+    @abstractmethod
+    def guardar(self, a: AplicacionAprobada) -> None: ...

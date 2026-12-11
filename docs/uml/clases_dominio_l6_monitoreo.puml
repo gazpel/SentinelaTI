@@ -1,0 +1,103 @@
+@startuml clases_dominio_l6_monitoreo
+' SentinelaTI - Dominio final (L6), parte 2: monitoreo del parque. Refleja el código de backend/app/dominio/monitoreo.py
+' Render: java -jar plantuml.jar -graphvizdot <ruta>/dot.exe -tpng clases_dominio_l6_monitoreo.puml
+!include estilo_clases_l4.iuml
+skinparam nodesep 10
+skinparam ranksep 26
+
+title Dominio final (L6) — monitoreo del parque
+
+package "Monitoreo del parque" {
+  class Equipo <<modificada>> {
+    - idEquipo : UUID
+    - nombre : String
+    - numeroSerie : String {unique}
+    - modelo : String [0..1]
+    - sistemaOperativo : String [0..1]
+    - direccionIP : String [0..1]
+    - ultimoUsuario : String [0..1]
+    - estado : EstadoEquipo
+    - fechaEnrolamiento : DateTime
+    - fechaUltimoReporte : DateTime [0..1]
+    + registrarLectura(l : Lectura) : void
+    + evaluarEstado(c : ConfiguracionUmbrales) : EstadoEquipo
+    + marcarDesconectado() : void
+    + estaEnLinea() : Boolean
+    + emitirToken(valor : String) : TokenAgente
+    + revocarTokenVigente() : void
+    + actualizarInventario(i : Inventario) : void
+    + actualizarEstadoSO(e : EstadoActualizacionSO) : void
+  }
+  class TokenAgente {
+    - valor : String {hash SHA-256}
+    - revocado : Boolean
+    - fechaEmision : DateTime
+    + esValido() : Boolean
+  }
+  class Lectura <<modificada>> {
+    - marcaTiempo : DateTime
+    - usoCPU : Real
+    - usoRAM : Real
+    - temperaturaCPU : Real [0..1]
+    - horasEncendido : Real
+    + valorDe(m : Metrica) : Real [0..1]
+  }
+  class UsoDisco {
+    - unidad : String
+    - usoPorcentaje : Real
+  }
+  class Inventario <<nueva>> {
+    - fechaReporte : DateTime
+    - modelo : String [0..1]
+    - sistemaOperativo : String [0..1]
+    - direccionIP : String [0..1]
+    - ultimoUsuario : String [0..1]
+    + contiene(nombre : String) : Boolean
+  }
+  class AplicacionInstalada <<nueva>> {
+    - nombre : String
+    - version : String [0..1]
+    - editor : String [0..1]
+  }
+  class EstadoActualizacionSO <<nueva>> {
+    - fechaReporte : DateTime
+    - pendientes : Integer [0..1]
+    - fechaUltimaInstalada : DateTime [0..1]
+  }
+  class Alerta {
+    - metrica : Metrica [0..1]
+    - nivel : NivelAlerta
+    - valor : Real [0..1]
+    - fechaApertura : DateTime
+    - fechaCierre : DateTime [0..1]
+    + estaAbierta() : Boolean
+    + cerrar() : void
+  }
+  class ConfiguracionUmbrales {
+    + umbralDe(m : Metrica) : Umbral
+    + validar() : Boolean
+    + evaluarLectura(l : Lectura) : Map<Metrica, NivelAlerta>
+  }
+  class Umbral <<modificada>> {
+    - metrica : Metrica
+    - valorAdvertencia : Real
+    - valorCritico : Real
+    + evaluar(valor : Real [0..1]) : NivelAlerta
+    + validar() : void
+  }
+
+  Equipo "1" *-left- "1..*" TokenAgente : emite >
+  Equipo "1" *-- "0..*" Lectura : registra >
+  Lectura "1" *-- "1..*" UsoDisco : detalla >
+  Equipo "1" *-- "0..1" Inventario : describe >
+  Inventario "1" *-- "0..*" AplicacionInstalada : contiene >
+  Equipo "1" *-- "0..1" EstadoActualizacionSO : informa >
+  Equipo "1" -right- "0..*" Alerta : presenta >
+  ConfiguracionUmbrales "1" *-- "5" Umbral : define >
+  Alerta -[hidden]down- ConfiguracionUmbrales
+}
+
+class "Comando" as ComandoRef <<ref>>
+Equipo "1" -up- "0..*" ComandoRef : recibe >
+
+@enduml

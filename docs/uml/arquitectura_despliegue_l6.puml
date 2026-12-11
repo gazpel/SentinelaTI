@@ -1,0 +1,71 @@
+@startuml arquitectura_despliegue_l6
+' SentinelaTI - Vista física final (L6): lo que se instala en cada nodo y cómo se comunica
+' Render: java -jar plantuml.jar -graphvizdot <ruta>/dot.exe -tpng arquitectura_despliegue_l6.puml
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName Calibri
+skinparam defaultFontSize 11
+skinparam ArrowColor #333333
+skinparam ArrowFontSize 10
+skinparam nodesep 12
+skinparam ranksep 35
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #1F6F78
+  FontColor #0B3C40
+}
+skinparam artifact {
+  BackgroundColor #EAF4F5
+  BorderColor #1F6F78
+}
+skinparam database {
+  BackgroundColor #EAF4F5
+  BorderColor #1F6F78
+}
+
+title Vista de despliegue final de SentinelaTI (L6)
+
+node "Estación de trabajo [1..200]\n<<device>> PC Windows 10 22H2\no 11 (64 bits)" as PC {
+  node "<<execution environment>>\nAdministrador de servicios\nde Windows (LocalSystem,\ninicio automático)" as SCM {
+    artifact "servicio SentinelaTIAgente\n(sentinela_agente,\nPython 3.12+)" as AGSVC
+  }
+  node "<<execution environment>>\nSesión del usuario" as SES {
+    artifact "ventana_aviso\n(aviso W3)" as VENT
+    artifact "bandeja\n(ícono, RNF11)" as BAND
+  }
+  artifact "cola_local.sqlite3\n(≥ 72 h) y\ntoken_agente.dat\n(DPAPI)" as COLA
+  artifact "winget\n(instalación\nsilenciosa)" as WG
+}
+
+node "Equipo del operador\n<<device>> PC del técnico\no administrador" as OP {
+  node "<<execution environment>>\nNavegador (Chrome,\nEdge, Firefox)" as NAV {
+    artifact "panel-sentinela\n(bundle React 19)" as BUNDLE
+  }
+}
+
+node "Servidor de aplicación\n<<device>> VM Linux" as APP {
+  node "<<execution environment>>\nProxy inverso HTTPS (TLS 1.2+)" as PROXY {
+    artifact "panel estático\n(build de Vite)" as STATIC
+  }
+  node "<<execution environment>>\nUvicorn · Python 3.12+" as UVI {
+    artifact "api-sentinela\n(FastAPI, 4 capas)" as API
+  }
+}
+
+node "Servidor de datos\n<<device>> VM Linux" as DBN {
+  database "PostgreSQL 16\n(SENTINELA_BD_URL)" as PG
+}
+
+AGSVC --> PROXY : HTTPS :443 (saliente, certificado\nde la organización): lecturas c/5 min,\ninventario y estado SO c/24 h,\nórdenes c/60 s y resultados
+AGSVC ..> VENT : proceso del aviso\no WTSSendMessage
+AGSVC ..> WG : InstalarApp
+NAV --> PROXY : HTTPS :443
+PROXY --> UVI : HTTP local\n(127.0.0.1:8000)
+UVI --> DBN : TCP :5432\n(red interna)
+
+note bottom of PG
+  Desarrollo y pruebas: SQLite
+  con el mismo código (AJ3).
+end note
+AGSVC ..> COLA
+@enduml

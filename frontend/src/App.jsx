@@ -5,6 +5,7 @@ import Acciones from './vistas/Acciones.jsx'
 import Alertas from './vistas/Alertas.jsx'
 import Bitacora from './vistas/Bitacora.jsx'
 import DetalleEquipo from './vistas/DetalleEquipo.jsx'
+import EscritorioRemoto from './vistas/EscritorioRemoto.jsx'
 import InicioSesion from './vistas/InicioSesion.jsx'
 import Parque from './vistas/Parque.jsx'
 import Umbrales from './vistas/Umbrales.jsx'
@@ -26,6 +27,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Parque />} />
         <Route path="/equipos/:id" element={<DetalleEquipo />} />
+        <Route path="/equipos/:id/escritorio/:idComando" element={<EscritorioRemoto />} />
         <Route path="/alertas" element={<Alertas />} />
         <Route path="/acciones" element={<Acciones />} />
         <Route path="/bitacora" element={<SoloCon permiso="ConsultarBitacora"><Bitacora /></SoloCon>} />

@@ -79,14 +79,63 @@ class OrdenComando:
                    interrumpe_uso=d.get("interrumpeUso", False), simulado=d.get("simulado", False))
 
 
-@dataclass(frozen=True)
-class ResultadoEjecucion:
-    exito: bool
-    mensaje: str | None = None
-
-
 class DesenlaceAviso(str, Enum):
     EJECUTAR_AHORA = "EjecutarAhora"
     CUENTA_TERMINADA = "CuentaTerminada"
     POSPUESTO = "Pospuesto"
     SIN_SESION_ABIERTA = "SinSesionAbierta"
+
+
+@dataclass(frozen=True)
+class ResultadoEjecucion:
+    exito: bool
+    mensaje: str | None = None
+    desenlace_aviso: DesenlaceAviso | None = None  # RF15: se informa junto con el resultado
+
+    def a_json(self) -> dict:
+        return {"exito": self.exito, "mensaje": self.mensaje,
+                "desenlaceAviso": self.desenlace_aviso.value if self.desenlace_aviso else None}
+
+
+# ---- RF03 y RF04 (L6) --------------------------------------------------------------
+
+@dataclass(frozen=True)
+class AplicacionInstalada:
+    nombre: str
+    version: str | None = None
+    editor: str | None = None
+
+
+@dataclass
+class Inventario:
+    """RF03: hardware y aplicaciones instaladas (las mismas que lista «Aplicaciones instaladas» de Windows)."""
+
+    marca_tiempo: datetime
+    modelo: str | None
+    sistema_operativo: str | None
+    direccion_ip: str | None
+    ultimo_usuario: str | None
+    aplicaciones: list[AplicacionInstalada]
+
+    def contiene(self, nombre: str) -> bool:
+        return any(nombre.lower() in a.nombre.lower() for a in self.aplicaciones)
+
+    def a_json(self) -> dict:
+        return {"marcaTiempo": self.marca_tiempo.isoformat(), "modelo": self.modelo,
+                "sistemaOperativo": self.sistema_operativo, "direccionIp": self.direccion_ip,
+                "ultimoUsuario": self.ultimo_usuario,
+                "aplicaciones": [{"nombre": a.nombre[:200], "version": (a.version or None) and a.version[:60],
+                                  "editor": (a.editor or None) and a.editor[:200]} for a in self.aplicaciones]}
+
+
+@dataclass
+class EstadoActualizacionSO:
+    """RF04. ``pendientes`` None = Windows Update no respondió."""
+
+    marca_tiempo: datetime
+    pendientes: int | None
+    fecha_ultima_instalada: datetime | None
+
+    def a_json(self) -> dict:
+        return {"marcaTiempo": self.marca_tiempo.isoformat(), "pendientes": self.pendientes,
+                "fechaUltimaInstalada": self.fecha_ultima_instalada.isoformat() if self.fecha_ultima_instalada else None}

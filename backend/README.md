@@ -56,4 +56,6 @@ Para HTTPS (RNF01): `uvicorn app.main:app --ssl-keyfile clave.pem --ssl-certfile
 ..\.venv\Scripts\python -m pytest
 ```
 
-106 pruebas. Cada archivo agrupa los casos del plan de pruebas por requerimiento (`test_rf17_rf13_usuarios.py`, …); el nombre de cada prueba empieza con su ID (`test_cp04_…`). El detalle está en `docs/L5`.
+156 pruebas. Cada archivo agrupa los casos del plan de pruebas por requerimiento (`test_rf17_rf13_usuarios.py`, `test_rf03_rf04_inventario.py`, …); el nombre de cada prueba empieza con su ID (`test_cp04_…`). El plan completo (unitarias, integración en `integracion/` y sistema en `sistema/`) está en `docs/L6`.
+
+Para correr las tres suites y dejar la evidencia JUnit en `docs/L6/evidencia`: `python sistema/ejecutar_pruebas.py` desde la raíz.

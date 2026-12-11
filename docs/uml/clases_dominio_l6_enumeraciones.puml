@@ -1,0 +1,82 @@
+@startuml clases_dominio_l6_enumeraciones
+' SentinelaTI - Dominio final (L6): enumeraciones. Refleja backend/app/dominio/enumeraciones.py
+' Render: java -jar plantuml.jar -graphvizdot <ruta>/dot.exe -tpng clases_dominio_l6_enumeraciones.puml
+!include estilo_clases_l4.iuml
+skinparam nodesep 18
+skinparam ranksep 25
+
+title Dominio final (L6) — enumeraciones
+
+package "Enumeraciones" {
+  enum Rol {
+    Tecnico
+    Administrador
+  }
+  enum Permiso {
+    ConsultarParque
+    OrdenarAccion
+    Formatear
+    ConfigurarUmbrales
+    GestionarUsuarios
+    ConsultarBitacora
+  }
+  enum EstadoComando <<modificada>> {
+    Pendiente
+    Entregado
+    Ejecutado
+    Fallido
+    Cancelado
+    Expirado
+    Denegado
+  }
+  enum TipoAccion {
+    ReiniciarApagar
+    InstalarApp
+    ActualizarSO
+    Formatear
+    EscritorioRemoto
+    --
+    + permisoRequerido() : Permiso
+  }
+  enum DesenlaceAviso <<nueva>> {
+    EjecutarAhora
+    CuentaTerminada
+    Pospuesto
+    SinSesionAbierta
+  }
+  enum EstadoEquipo {
+    Normal
+    Advertencia
+    Critico
+    Desconectado
+  }
+  enum NivelAlerta {
+    Normal
+    Advertencia
+    Critico
+  }
+  enum Metrica {
+    CPU
+    RAM
+    Disco
+    Temperatura
+    HorasEncendido
+  }
+  enum ModoApagado {
+    Reiniciar
+    Apagar
+  }
+}
+
+
+TipoAccion ..> Permiso : requiere >
+Rol -[hidden]- NivelAlerta
+DesenlaceAviso -[hidden]- Metrica
+EstadoEquipo -[hidden]- ModoApagado
+
+note bottom of EstadoComando
+  AJ5: Denegado solo lo usan
+  las entradas de bitácora de
+  un intento sin permiso.
+end note
+@enduml

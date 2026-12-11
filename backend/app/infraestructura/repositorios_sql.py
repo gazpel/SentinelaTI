@@ -8,13 +8,13 @@ from datetime import datetime
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.dominio.acciones import Comando
+from app.dominio.acciones import CATALOGO_INICIAL, AplicacionAprobada, CatalogoAplicaciones, Comando
 from app.dominio.auditoria import EntradaBitacora, FiltroBitacora
 from app.dominio.enumeraciones import EstadoComando, EstadoEquipo, Metrica
 from app.dominio.monitoreo import (
     UMBRALES_POR_DEFECTO, Alerta, ConfiguracionUmbrales, Equipo, Lectura, TokenAgente, Umbral, hash_token)
 from app.dominio.repositorios import (
-    AlertaRepository, BitacoraRepository, ComandoRepository, ConfiguracionRepository,
+    AlertaRepository, BitacoraRepository, CatalogoRepository, ComandoRepository, ConfiguracionRepository,
     EquipoRepository, LecturaRepository, UsuarioRepository)
 from app.dominio.usuarios import Usuario
 
@@ -214,3 +214,25 @@ class BitacoraRepositorySql(BitacoraRepository):
         if f.hasta:
             consulta = consulta.where(EntradaBitacora.fecha_orden <= f.hasta)
         return list(self.s.scalars(consulta.order_by(EntradaBitacora.fecha_orden.desc()).limit(limite)))
+
+
+class CatalogoRepositorySql(CatalogoRepository):
+    def __init__(self, s: Session):
+        self.s = s
+
+    def obtener(self) -> CatalogoAplicaciones:
+        aplicaciones = list(self.s.scalars(select(AplicacionAprobada)))
+        if not aplicaciones:  # primera ejecución: catálogo inicial
+            for nombre, identificador, editor in CATALOGO_INICIAL:
+                a = AplicacionAprobada(nombre=nombre, identificador_winget=identificador, editor=editor, activa=True)
+                self.s.add(a)
+                aplicaciones.append(a)
+            self.s.flush()
+        return CatalogoAplicaciones(aplicaciones)
+
+    def obtener_aplicacion(self, id_aplicacion: str) -> AplicacionAprobada | None:
+        return self.s.get(AplicacionAprobada, id_aplicacion)
+
+    def guardar(self, a: AplicacionAprobada) -> None:
+        self.s.add(a)
+        self.s.flush()

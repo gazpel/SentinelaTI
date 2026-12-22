@@ -51,6 +51,19 @@ def test_cp22b_resultado_fallido_guarda_el_motivo(cliente, h_tecnico):
     assert bitacora(cliente, h_tecnico)[0]["estadoResultante"] == "Fallido"
 
 
+def test_cp22d_orden_en_modo_seguro_no_figura_como_ejecutada(cliente, h_tecnico):
+    """Un reinicio que el agente no hizo (modo seguro) queda «Simulado» en el panel y en la bitácora."""
+    id_equipo, h_ag = enrolar(cliente)
+    id_c = ordenar(cliente, h_tecnico, id_equipo, tipo="ReiniciarApagar", modo="Reiniciar").json()["idComando"]
+    pendientes(cliente, h_ag)
+    r = cliente.post(f"/api/agente/comandos/{id_c}/resultado", headers=h_ag, json={"exito": True, "simulado": True})
+    assert r.status_code == 204
+    assert [c["idComando"] for c in cliente.get("/api/panel/comandos", headers=h_tecnico,
+                                                params={"estado": "Simulado"}).json()] == [id_c]
+    [entrada] = bitacora(cliente, h_tecnico)
+    assert entrada["estadoResultante"] == "Simulado" and entrada["cerrada"] is True
+
+
 @pytest.mark.parametrize("modo", [None, "Hibernar"])
 def test_cp22c_modo_invalido_no_crea_orden(cliente, h_tecnico, modo):
     id_equipo, _ = enrolar(cliente)

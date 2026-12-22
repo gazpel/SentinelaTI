@@ -89,10 +89,10 @@ def test_cp42_actualizacion_del_so_simulada_recorre_el_ciclo(cliente, h_tecnico)
     assert orden["interrumpeUso"] is True and orden["simulado"] is True  # RF15 exige aviso
     assert comando(cliente, h_tecnico, orden["idComando"])["estado"] == "Entregado"
     informar(cliente, h_ag, orden["idComando"], mensaje="Ejecución simulada (prototipo).")
-    assert comando(cliente, h_tecnico, orden["idComando"])["estado"] == "Ejecutado"
+    assert comando(cliente, h_tecnico, orden["idComando"])["estado"] == "Simulado"
     [entrada] = bitacora(cliente, h_tecnico)
     assert (entrada["descripcion"], entrada["estadoResultante"], entrada["cerrada"]) == (
-        "Actualización del SO (simulada)", "Ejecutado", True)
+        "Actualización del SO (simulada)", "Simulado", True)
 
 
 # ------------------------------------------------------------------ RF12
@@ -107,8 +107,9 @@ def test_cp43_escritorio_remoto_registra_inicio_y_fin(cliente, h_tecnico):
     [entrada] = bitacora(cliente, h_tecnico)
     assert entrada["cerrada"] is False  # sesión en curso: la entrada sigue abierta
     r = cliente.post(f"/api/panel/comandos/{id_c}/terminar-sesion", headers=h_tecnico)
-    assert r.status_code == 200 and r.json()["estado"] == "Ejecutado" and r.json()["sesionActiva"] is False
+    assert r.status_code == 200 and r.json()["estado"] == "Simulado" and r.json()["sesionActiva"] is False
     [entrada] = bitacora(cliente, h_tecnico)
+    assert entrada["estadoResultante"] == "Simulado"
     assert entrada["cerrada"] is True and entrada["fechaOrden"] <= entrada["fechaResultado"]  # inicio y fin
     assert cliente.post(f"/api/panel/comandos/{id_c}/terminar-sesion", headers=h_tecnico).status_code == 422
 

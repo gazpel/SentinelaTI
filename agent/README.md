@@ -10,9 +10,11 @@ usuario cuando la acción interrumpe su trabajo (RF15).
 | `agente.py` | `AgenteSentinela` (ciclos de reporte, diario y de órdenes) |
 | `recolectores.py` | `RecolectorMetricas`, `RecolectorInventario`, `RecolectorActualizaciones` |
 | `cola_local.py` | `ColaLocalLecturas` (SQLite, ≥ 72 h) |
+| `espera.py` | `EsperaCreciente` (tiempo entre reintentos) |
 | `cliente_api.py` | `ClienteAPI` (HTTPS con el certificado de la organización) |
 | `ejecutores.py` | `EjecutorAccion`, `EjecutorReinicioApagado`, `EjecutorInstalacion` (winget), `EjecutorSimulado` — patrón Estrategia |
 | `notificador.py` | `NotificadorUsuario` y `PresentadorAviso` (ventana, mensaje de servicio o consola) — patrón Estrategia |
+| `decision_aviso.py` | `DecisionAviso`: bloqueo inicial de los botones y confirmación de «Ejecutar ahora» |
 | `ventana_aviso.py` | Ventana W3 del aviso, en un proceso propio con controles nativos de Windows |
 | `almacen_token.py` | `AlmacenToken` (token cifrado con DPAPI en `token_agente.dat`) |
 | `sesion_windows.py` | Sesión interactiva y mensajes a la sesión del usuario (WTS) |
@@ -44,10 +46,20 @@ En una consola de administrador:
 Registra el servicio `SentinelaTIAgente` (LocalSystem, inicio automático). El ícono de bandeja se inicia en cada
 sesión con `pythonw -m sentinela_agente.bandeja`.
 
+### Cuando algo falla
+
+- Cada lectura se guarda en la cola local antes de enviarse y se borra solo cuando el servidor la acepta o la rechaza
+  por inválida (400, 413 o 422). Ante un corte de red o cualquier otro error del servidor se conserva y se reintenta con
+  esperas de 5 s a 5 min.
+- Si el equipo arranca sin red, el agente reintenta el enrolamiento hasta lograrlo.
+- Si el reloj del equipo difiere más de 1 minuto del servidor, corrige la hora de las lecturas con la del servidor.
+- Si el agente termina de forma inesperada, el servicio también termina y Windows lo reinicia. El motivo queda en
+  `%PROGRAMDATA%\SentinelaTI\agente.log`.
+
 ### Modo seguro
 
-Por defecto el agente **no** reinicia, apaga ni instala: registra el comando que habría ejecutado e informa el
-resultado. Para que la acción sea real, **solo en la VM de pruebas**:
+Por defecto el agente **no** reinicia, apaga ni instala: registra el comando que habría ejecutado y la orden queda como
+«Simulado» en el panel y en la bitácora. Para que la acción sea real, **solo en la VM de pruebas**:
 
 ```powershell
 $env:SENTINELA_ACCIONES_REALES = "1"
@@ -59,7 +71,10 @@ $env:SENTINELA_ACCIONES_REALES = "1"
 ..\.venv\Scripts\python -m pytest
 ```
 
-80 pruebas (CP-29 a CP-33 y CP-47 a CP-57). La API se simula con `httpx.MockTransport`; las pruebas marcadas
+116 pruebas (CP-29 a CP-33, CP-47 a CP-57, confiabilidad y clics accidentales). La API se simula con `httpx.MockTransport`; las pruebas marcadas
 `windows` leen el equipo real (inventario contra un oráculo de PowerShell, Windows Update, DPAPI, la ventana del aviso
 y el ícono de bandeja). Las pruebas de integración y de sistema están en `integracion/` y `sistema/`; el plan completo
 está en `docs/L6`.
+
+Cuatro pruebas abren el aviso en el escritorio: no uses el mouse ni el teclado mientras corren. Para omitirlas,
+`python -m pytest -m "not ventanas"`.

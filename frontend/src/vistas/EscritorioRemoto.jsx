@@ -28,6 +28,8 @@ export default function EscritorioRemoto() {
   }
 
   if (!orden) return error ? <MensajeError error={error} /> : <p className="sub">Cargando…</p>
+  // «Ejecutado»: sesiones registradas antes de que existiera el estado «Simulado».
+  const terminada = orden.estado === 'Simulado' || orden.estado === 'Ejecutado'
   const esperando = !orden.sesionActiva && (orden.estado === 'Pendiente' || orden.estado === 'Entregado')
 
   return (
@@ -63,8 +65,8 @@ export default function EscritorioRemoto() {
       )}
 
       {!esperando && !orden.sesionActiva && (
-        <div className={`mensaje ${orden.estado === 'Ejecutado' ? 'exito' : 'error'}`} role="status">
-          {orden.estado === 'Ejecutado'
+        <div className={`mensaje ${terminada ? 'exito' : 'error'}`} role="status">
+          {terminada
             ? `Sesión terminada. Inicio: ${fechaHora(orden.inicioSesion)} · fin: ${fechaHora(orden.fechaResultado)} (quedó registrada en la bitácora).`
             : `La sesión no se realizó (${orden.estado}${orden.motivoFallo ? `: ${orden.motivoFallo}` : ''}).`}
           <div className="fila-botones"><Link className="boton" to={`/equipos/${id}`}>Volver al equipo</Link></div>

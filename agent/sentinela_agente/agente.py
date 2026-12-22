@@ -4,17 +4,22 @@ Secuencias que implementa: secuencia_cu02_l4_recepcion (ciclo_reporte y, desde
 el L6, ciclo_diario con el inventario y las actualizaciones), secuencia_cu02_l4_sin_conexion
 (cola local) y secuencia_cu07_l4_ejecucion (ciclo_comandos → seleccionar_ejecutor →
 ejecutar_comando, con el aviso de CU08 y su desenlace).
+
+Regla de confiabilidad: ningún error de red, del servidor o de lectura del equipo termina el
+ciclo principal. Lo que falla se registra y se reintenta.
 """
 import dataclasses
 import logging
 import threading
 import time
+from datetime import timedelta
 
 from .almacen_token import AlmacenToken
 from .cliente_api import ClienteAPI, ErrorRed, ErrorServidor, TokenRechazado
 from .cola_local import ColaLocalLecturas
 from .config import ConfiguracionAgente
 from .ejecutores import EjecutorAccion, EjecutorInstalacion, EjecutorReinicioApagado, EjecutorSimulado
+from .espera import EsperaCreciente
 from .modelo import OrdenComando, ResultadoEjecucion, TipoAccion
 from .notificador import NotificadorUsuario
 from .recolectores import RecolectorActualizaciones, RecolectorInventario, RecolectorMetricas
@@ -22,6 +27,7 @@ from .recolectores import RecolectorActualizaciones, RecolectorInventario, Recol
 log = logging.getLogger("sentinela.agente")
 
 REINTENTO_DIARIO_SEG = 15 * 60  # si el reporte diario no llegó, se reintenta en 15 minutos
+INTENTOS_RESULTADO = 5  # informar el resultado de una orden: cubre cortes de alrededor de 1 minuto
 
 
 class SinEjecutor(Exception):
@@ -48,28 +54,59 @@ class AgenteSentinela:
                                          EjecutorInstalacion(cfg.acciones_reales), EjecutorSimulado()]
         self.intervalo_reporte_seg = cfg.intervalo_reporte_min * 60
         self._detener = threading.Event()
+        self._espera_enrolamiento = EsperaCreciente()
+        self._espera_reenvio = EsperaCreciente()
 
     # ---- arranque y enrolamiento (CU01) ---------------------------------------
     def iniciar(self) -> None:
         self.notificador.mostrar_icono_bandeja()
-        if not self.cliente.token:
-            self.enrolar(self.cfg.codigo_enrolamiento)
+        self._enrolar_con_reintentos()
         proximo_reporte = proximo_sondeo = proximo_diario = 0.0
+        proximo_reenvio = float("inf")
         while not self._detener.is_set():
             ahora = time.monotonic()
-            if ahora >= proximo_reporte:
-                self.ciclo_reporte()
-                proximo_reporte = ahora + self.intervalo_reporte_seg
+            if ahora >= proximo_reporte or ahora >= proximo_reenvio:
+                if ahora >= proximo_reporte:
+                    entregado = self._protegido("reporte", self.ciclo_reporte)
+                    proximo_reporte = ahora + self.intervalo_reporte_seg
+                else:  # quedaron lecturas en la cola: no se espera al próximo reporte para reintentar
+                    entregado = self._protegido("reenvío", self._reenviar_pendientes)
+                if entregado:
+                    self._espera_reenvio.reiniciar()
+                    proximo_reenvio = float("inf")
+                else:
+                    proximo_reenvio = time.monotonic() + self._espera_reenvio.siguiente()
             if ahora >= proximo_diario:  # CU02 1a: al iniciar (y enrolarse) y luego cada 24 h
-                completo = self.ciclo_diario()
+                completo = self._protegido("reporte diario", self.ciclo_diario)
                 proximo_diario = ahora + (self.cfg.segundos_ciclo_diario if completo else REINTENTO_DIARIO_SEG)
             if ahora >= proximo_sondeo:
-                self.ciclo_comandos()
+                self._protegido("sondeo de órdenes", self.ciclo_comandos)
                 proximo_sondeo = ahora + self.cfg.intervalo_comandos_seg
             self._detener.wait(1)
 
     def detener(self) -> None:
         self._detener.set()
+
+    @staticmethod
+    def _protegido(nombre: str, ciclo):
+        """Ejecuta un ciclo sin dejar que un error inesperado termine el agente. None si falló."""
+        try:
+            return ciclo()
+        except Exception:
+            log.exception("Falló el ciclo de %s; el agente continúa", nombre)
+            return None
+
+    def _enrolar_con_reintentos(self) -> None:
+        """Al encender el equipo es normal que la red todavía no esté disponible. Sin código de
+        enrolamiento no hay nada que reintentar: enrolar() termina el agente con un mensaje."""
+        while not self.cliente.token and not self._detener.is_set():
+            try:
+                self.enrolar(self.cfg.codigo_enrolamiento)
+            except Exception as error:
+                segundos = self._espera_enrolamiento.siguiente()
+                log.error("No se pudo enrolar el equipo (%s). Se reintenta en %.0f s.", error, segundos)
+                self._detener.wait(segundos)
+        self._espera_enrolamiento.reiniciar()
 
     def enrolar(self, codigo: str) -> bool:
         if not codigo:
@@ -83,19 +120,19 @@ class AgenteSentinela:
         return True
 
     # ---- reporte de métricas (CU02, RF02, RNF04) -------------------------------
-    def ciclo_reporte(self) -> None:
+    def ciclo_reporte(self) -> bool:
+        """Devuelve True si no quedó ninguna lectura por entregar."""
         lectura = self.recolector.componer_lectura()
-        # Primero se vacía la cola, para que el servidor reciba las lecturas en orden cronológico.
-        if self._reenviar_pendientes():
-            try:
-                self.cliente.post_lectura(lectura)
-                log.info("Lectura enviada: CPU %.0f%% · RAM %.0f%%", lectura.uso_cpu, lectura.uso_ram)
-                return
-            except ErrorRed:
-                log.warning("Sin conexión con el servidor: la lectura queda en la cola local.")
-            except TokenRechazado:
-                self._reenrolar()
-        self.cola.encolar(lectura)
+        lectura.marca_tiempo = self._hora_corregida(lectura.marca_tiempo)
+        # Primero se guarda y después se envía: si algo falla en el camino, la lectura ya está en disco.
+        self.cola.encolar(lectura, self.cliente.desfase_reloj)
+        if not self._reenviar_pendientes():
+            return False
+        log.info("Lectura enviada: CPU %.0f%% · RAM %.0f%%", lectura.uso_cpu, lectura.uso_ram)
+        return True
+
+    def _hora_corregida(self, marca):
+        return marca + (self.cliente.desfase_reloj or timedelta(0))
 
     # ---- inventario y actualizaciones (CU02 1a, RF03, RF04) ---------------------
     def ciclo_diario(self) -> bool:
@@ -103,15 +140,17 @@ class AgenteSentinela:
         return self.enviar_inventario() & self.enviar_estado_so()
 
     def enviar_inventario(self) -> bool:
-        return self._enviar_reporte("inventario", lambda: self.cliente.post_inventario(self.inventario.leer_inventario()))
+        return self._enviar_reporte("inventario", self.inventario.leer_inventario, self.cliente.post_inventario)
 
     def enviar_estado_so(self) -> bool:
-        return self._enviar_reporte("estado de las actualizaciones",
-                                    lambda: self.cliente.post_estado_so(self.actualizaciones.leer_estado()))
+        return self._enviar_reporte("estado de las actualizaciones", self.actualizaciones.leer_estado,
+                                    self.cliente.post_estado_so)
 
-    def _enviar_reporte(self, nombre: str, enviar) -> bool:
+    def _enviar_reporte(self, nombre: str, leer, enviar) -> bool:
         try:
-            enviar()
+            reporte = leer()
+            reporte.marca_tiempo = self._hora_corregida(reporte.marca_tiempo)
+            enviar(reporte)
             log.info("Se envió el %s.", nombre)
             return True
         except TokenRechazado:
@@ -123,16 +162,37 @@ class AgenteSentinela:
         return False
 
     def _reenviar_pendientes(self) -> bool:
-        """Devuelve True si la cola quedó vacía."""
-        for pendiente in self.cola.pendientes():
-            try:
-                self.cliente.post_lectura(pendiente)
-            except (ErrorRed, TokenRechazado):
-                return False
-            except ErrorServidor as error:  # lectura rechazada por inválida: no se reintenta para siempre
-                log.error("Lectura descartada por el servidor: %s", error)
-            self.cola.confirmar_envio(pendiente)
-        return True
+        """Entrega la cola en orden cronológico. Devuelve True si quedó vacía."""
+        try:
+            self._verificar_reloj()
+            for pendiente in self.cola.pendientes():
+                try:
+                    self.cliente.post_lectura(pendiente)
+                except ErrorServidor as error:
+                    if not error.es_definitivo:
+                        raise
+                    # Rechazada por inválida: reintentarla bloquearía para siempre a las siguientes.
+                    log.error("Lectura descartada por el servidor: %s", error)
+                self.cola.confirmar_envio(pendiente)
+            return True
+        except ErrorRed as error:
+            log.warning("Sin conexión con el servidor (%s): %d lecturas en la cola local.", error, self.cola.cantidad())
+        except ErrorServidor as error:
+            log.warning("El servidor no pudo recibir datos (%s): %d lecturas en la cola local.",
+                        error, self.cola.cantidad())
+        except TokenRechazado:
+            self._reenrolar()
+        return False
+
+    def _verificar_reloj(self) -> None:
+        """Una hora adelantada haría que el servidor rechace las lecturas y una atrasada mostraría el equipo
+        como desconectado: se corrige con la hora del servidor antes de enviar."""
+        if self.cliente.desfase_reloj is None:
+            self.cliente.sincronizar_reloj()
+        desfase = self.cliente.desfase_reloj
+        if desfase is not None and self.cola.corregir_reloj(desfase):
+            log.warning("El reloj del equipo difiere %.0f min del servidor: se corrigió la hora de las lecturas.",
+                        abs(desfase.total_seconds()) / 60)
 
     def _reenrolar(self) -> None:
         log.warning("El servidor rechazó el token: se intenta enrolar de nuevo (CU02, 3a).")
@@ -178,8 +238,20 @@ class AgenteSentinela:
         resultado = dataclasses.replace(resultado, desenlace_aviso=desenlace)
         if o.tipo is TipoAccion.INSTALAR_APP and resultado.exito:
             self.enviar_inventario()  # CU07 1b: el técnico ve la aplicación en el inventario
-        try:
-            self.cliente.post_resultado(o.id_comando, resultado)
-        except (ErrorRed, ErrorServidor, TokenRechazado) as error:
-            log.error("No se pudo informar el resultado de %s: %s", o.id_comando, error)
+        self._informar_resultado(o.id_comando, resultado)
         return resultado
+
+    def _informar_resultado(self, id_comando: str, resultado: ResultadoEjecucion) -> bool:
+        """Reintenta los fallos pasajeros: si el resultado se pierde, el panel mostraría «Expirado»
+        para una orden que sí se ejecutó."""
+        espera = EsperaCreciente()
+        for intento in range(1, INTENTOS_RESULTADO + 1):
+            try:
+                return self.cliente.post_resultado(id_comando, resultado)
+            except (ErrorRed, ErrorServidor, TokenRechazado) as error:
+                log.error("No se pudo informar el resultado de %s: %s", id_comando, error)
+                if isinstance(error, TokenRechazado) or getattr(error, "es_definitivo", False):
+                    break
+            if intento == INTENTOS_RESULTADO or self._detener.wait(espera.siguiente()):
+                break
+        return False

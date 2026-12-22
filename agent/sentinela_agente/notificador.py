@@ -85,19 +85,40 @@ class PresentadorVentana(PresentadorAviso):
 
 class PresentadorMensajeWTS(PresentadorAviso):
     """Para el agente como servicio: un mensaje en la sesión activa con Sí = ejecutar ahora y
-    No = posponer 30 minutos; si nadie responde, se cierra solo al terminar la cuenta regresiva."""
+    No = posponer 30 minutos; si nadie responde, se cierra solo al terminar la cuenta regresiva.
+
+    Es un mensaje estándar de Windows y sus botones no se pueden bloquear. Contra una respuesta
+    accidental, «No» es la opción por defecto y «Sí» se confirma en un segundo mensaje. La acción solo
+    se adelanta con esa confirmación: en cualquier otro caso se respeta la cuenta regresiva."""
+
+    TITULO = "SentinelaTI — Aviso del área de TI"
+
+    def __init__(self, enviar=sesion_windows.enviar_mensaje, esperar=time.sleep, reloj=time.monotonic):
+        self._enviar = enviar
+        self._esperar = esperar
+        self._reloj = reloj
 
     def presentar(self, titulo: str, segundos: int, permitir_posponer: bool) -> DesenlaceAviso:
         hora = (datetime.now() + timedelta(seconds=segundos)).strftime("%H:%M")
-        texto = f"{titulo} a las {hora} (en {max(1, round(segundos / 60))} minutos). Guarde su trabajo."
-        if permitir_posponer:
-            texto += "\n\n¿Ejecutar ahora?\nSí: se ejecuta de inmediato.\nNo: se pospone 30 minutos (una sola vez)."
-        respuesta = sesion_windows.enviar_mensaje("SentinelaTI — Aviso del área de TI", texto, segundos,
-                                                  preguntar=permitir_posponer)
-        if respuesta == sesion_windows.ID_SI or respuesta == sesion_windows.ID_ACEPTAR:
-            return DesenlaceAviso.EJECUTAR_AHORA
-        if respuesta == sesion_windows.ID_NO:
-            return DesenlaceAviso.POSPUESTO
+        fin = self._reloj() + segundos
+        opcion_no = "se pospone 30 minutos (una sola vez)" if permitir_posponer else f"se ejecuta a las {hora}"
+        while (restante := fin - self._reloj()) >= 1:
+            respuesta = self._enviar(
+                self.TITULO, f"{titulo} a las {hora} (en {max(1, round(restante / 60))} minutos). Guarde su trabajo."
+                f"\n\n¿Ejecutar ahora?\nSí: se ejecuta de inmediato.\nNo: {opcion_no}.", int(restante), preguntar=True)
+            if respuesta == sesion_windows.ID_NO and permitir_posponer:
+                return DesenlaceAviso.POSPUESTO
+            if respuesta != sesion_windows.ID_SI or (restante := fin - self._reloj()) < 1:
+                break
+            respuesta = self._enviar(
+                self.TITULO, f"{titulo} AHORA y se perderá el trabajo que no haya guardado.\n\n¿Confirma?\n"
+                "Sí: se ejecuta de inmediato.\nNo: vuelve al aviso anterior.", int(restante), preguntar=True)
+            if respuesta == sesion_windows.ID_SI:
+                return DesenlaceAviso.EJECUTAR_AHORA
+            if respuesta != sesion_windows.ID_NO:
+                break
+        # Nadie decidió, o el mensaje no se pudo mostrar: nunca se ejecuta antes de tiempo.
+        self._esperar(max(0.0, fin - self._reloj()))
         return DesenlaceAviso.CUENTA_TERMINADA
 
 

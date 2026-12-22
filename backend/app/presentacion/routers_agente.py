@@ -88,4 +88,5 @@ def comandos_pendientes(token: str | None = Depends(token_agente), c: Contenedor
 def registrar_resultado(id_comando: str, datos: E.ResultadoEntrada, token: str | None = Depends(token_agente),
                         c: Contenedor = Depends(obtener_contenedor)):
     c.acciones.registrar_resultado(token, id_comando, ResultadoEjecucion(
-        exito=datos.exito, mensaje=datos.mensaje, desenlace_aviso=datos.desenlace_aviso))
+        exito=datos.exito, mensaje=datos.mensaje, desenlace_aviso=datos.desenlace_aviso,
+        simulado=datos.simulado))

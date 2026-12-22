@@ -6,13 +6,13 @@ L5; ComandoInstalacionApp (real con winget, RF09), ComandoActualizacionSO
 (simulado, RF10) y ComandoEscritorioRemoto (simulado, RF12) desde el L6.
 
 Ciclo de vida (L3 §3.8):
-    Pendiente → Entregado → Ejecutado | Fallido
+    Pendiente → Entregado → Ejecutado | Simulado | Fallido
     Pendiente → Cancelado          (el técnico la cancela antes de la entrega)
     Pendiente | Entregado → Expirado (nadie la ejecutó a tiempo)
 
 Escritorio remoto (RF12): el resultado exitoso del agente significa «sesión
 aceptada» (inicio); la orden sigue Entregada hasta que el técnico termina la
-sesión (fin), y entonces pasa a Ejecutado.
+sesión (fin), y entonces pasa a Simulado.
 """
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -47,10 +47,13 @@ class ResultadoEjecucion:
     exito: bool
     mensaje: str | None = None
     desenlace_aviso: DesenlaceAviso | None = None  # RF15: cómo terminó el aviso al usuario final
+    simulado: bool = False  # el agente no modificó el equipo (modo seguro)
 
     @property
     def estado(self) -> EstadoComando:
-        return EstadoComando.EJECUTADO if self.exito else EstadoComando.FALLIDO
+        if not self.exito:
+            return EstadoComando.FALLIDO
+        return EstadoComando.SIMULADO if self.simulado else EstadoComando.EJECUTADO
 
 
 class TransicionInvalida(ErrorDominio):
@@ -167,7 +170,8 @@ class Comando(Base):
 
     def registrar_resultado(self, r: ResultadoEjecucion, momento: datetime | None = None) -> None:
         self._exigir_estado(EstadoComando.ENTREGADO, "registrar el resultado de")
-        self.estado = r.estado
+        # Una acción simulada por diseño nunca queda como ejecutada, aunque el agente no lo informe.
+        self.estado = EstadoComando.SIMULADO if r.exito and self.simulado else r.estado
         self.motivo_fallo = None if r.exito else (r.mensaje or "Sin detalle")
         self.fecha_resultado = momento or ahora()
         self.registrar_aviso(r.desenlace_aviso)
@@ -305,5 +309,5 @@ class ComandoEscritorioRemoto(Comando):
     def terminar_sesion(self, momento: datetime | None = None) -> None:
         if not self.sesion_activa():
             raise TransicionInvalida("La sesión no está activa: el equipo todavía no la aceptó o ya terminó.")
-        self.estado = EstadoComando.EJECUTADO
+        self.estado = EstadoComando.SIMULADO if self.simulado else EstadoComando.EJECUTADO
         self.fecha_resultado = momento or ahora()

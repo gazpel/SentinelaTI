@@ -244,6 +244,7 @@ class ResultadoEntrada(Esquema):
     exito: bool
     mensaje: str | None = Field(default=None, max_length=500)
     desenlace_aviso: DesenlaceAviso | None = None  # RF15 / CU08
+    simulado: bool = False  # el agente no modificó el equipo (modo seguro)
 
 
 Texto120 = Annotated[str | None, Field(default=None, max_length=120)]

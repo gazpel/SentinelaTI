@@ -63,11 +63,15 @@ class EstadoComando(str, Enum):
 
     ``DENEGADO`` se agregó en el L5: solo lo usan las entradas de bitácora de un
     intento sin permiso (registrarIntentoDenegado), nunca un Comando.
+    ``SIMULADO``: el agente recorrió la orden sin modificar el equipo (acción simulada o
+    agente en modo seguro). Se distingue de ``EJECUTADO`` para que el panel y la bitácora
+    no afirmen que ocurrió algo que no ocurrió.
     """
 
     PENDIENTE = "Pendiente"
     ENTREGADO = "Entregado"
     EJECUTADO = "Ejecutado"
+    SIMULADO = "Simulado"
     FALLIDO = "Fallido"
     CANCELADO = "Cancelado"
     EXPIRADO = "Expirado"

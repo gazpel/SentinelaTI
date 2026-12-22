@@ -43,7 +43,7 @@ class EjecutorReinicioApagado(EjecutorAccion):
                       "/c", "SentinelaTI: acción ordenada por el área de TI."]
         if not self.acciones_reales:
             log.warning("[modo seguro] Se habría ejecutado: %s", " ".join(argumentos))
-            return ResultadoEjecucion(True, "Modo seguro: la orden no se ejecutó en el equipo real.")
+            return ResultadoEjecucion(True, "Modo seguro: la orden no se ejecutó en el equipo real.", simulado=True)
         if platform.system() != "Windows":
             return ResultadoEjecucion(False, "El reinicio remoto solo está soportado en Windows (RNF09).")
         r = self._ejecutar_proceso(argumentos, capture_output=True, text=True)
@@ -76,7 +76,8 @@ class EjecutorInstalacion(EjecutorAccion):
         argumentos = self.argumentos(identificador)
         if not self.acciones_reales:
             log.warning("[modo seguro] Se habría ejecutado: %s", " ".join(argumentos))
-            return ResultadoEjecucion(True, "Modo seguro: la aplicación no se instaló en el equipo real.")
+            return ResultadoEjecucion(True, "Modo seguro: la aplicación no se instaló en el equipo real.",
+                                      simulado=True)
         if platform.system() != "Windows":
             return ResultadoEjecucion(False, "La instalación remota solo está soportada en Windows (RNF09).")
         try:
@@ -105,5 +106,5 @@ class EjecutorSimulado(EjecutorAccion):
     def ejecutar(self, o: OrdenComando) -> ResultadoEjecucion:
         log.info("[simulado] %s %s", o.tipo.value, o.parametros or "")
         if o.tipo is TipoAccion.ESCRITORIO_REMOTO:
-            return ResultadoEjecucion(True, "Sesión de escritorio remoto simulada aceptada.")
-        return ResultadoEjecucion(True, "Ejecución simulada (prototipo).")
+            return ResultadoEjecucion(True, "Sesión de escritorio remoto simulada aceptada.", simulado=True)
+        return ResultadoEjecucion(True, "Ejecución simulada (prototipo).", simulado=True)

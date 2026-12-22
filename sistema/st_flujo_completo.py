@@ -134,7 +134,7 @@ def main():
                   f"{capturas.get('reaparecio_tras_s')} s (posposición de prueba: {POSPOSICION} s); un 2.º «Posponer» "
                   f"fue ignorado: {capturas.get('segundo_posponer_ignorado')}; desenlace registrado: {c['desenlaceAviso']}")
         registrar("ST-02b", "RF08, RF14", "El reinicio se ejecuta (modo seguro) dentro de 2 min, descontando el aviso",
-                  c["estado"] == "Ejecutado" and neto is not None and neto <= 120,
+                  c["estado"] == "Simulado" and neto is not None and neto <= 120,
                   f"estado {c['estado']}; entrega→resultado {round(espera, 1) if espera else None} s, de ellos "
                   f"{round(capturas.get('en_aviso_s', 0), 1)} s de aviso y posposición; neto {neto} s",
                   "Modo seguro: shutdown.exe no se invoca en el equipo de desarrollo (salvaguarda del L1).")
@@ -145,13 +145,13 @@ def main():
         def ejecutar_ahora():
             h = w3.esperar_ventana()
             if h:
-                w3.pulsar(h, "Ejecutar ahora")
+                w3.ejecutar_ahora(h)
 
         t0 = time.monotonic()
         correr_agente(url, datos, ejecutar_ahora)
         c = tec.get(f"/comandos/{id_c}").json()
         registrar("ST-03", "RF15, RF08", "«Ejecutar ahora» no espera la cuenta regresiva",
-                  c["estado"] == "Ejecutado" and c["desenlaceAviso"] == "EjecutarAhora",
+                  c["estado"] == "Simulado" and c["desenlaceAviso"] == "EjecutarAhora",
                   f"estado {c['estado']}, desenlace {c['desenlaceAviso']}, ciclo del agente {round(time.monotonic() - t0, 1)} s")
 
         # ------------------------------------------------------------ ST-04 instalación desde el catálogo (RF09)
@@ -163,7 +163,7 @@ def main():
         c = tec.get(f"/comandos/{id_c}").json()
         despues = tec.get(f"/equipos/{id_e}").json()["inventario"]["fechaReporte"]
         registrar("ST-04", "RF09, RF03", "Instalación desde el catálogo; una aplicación fuera de él se rechaza",
-                  fuera.status_code == 422 and c["estado"] == "Ejecutado" and despues > antes and "winget install --id 7zip.7zip" in r.stderr + r.stdout,
+                  fuera.status_code == 422 and c["estado"] == "Simulado" and despues > antes and "winget install --id 7zip.7zip" in r.stderr + r.stdout,
                   f"fuera del catálogo → {fuera.status_code}; orden {c['estado']} ({c['motivoFallo'] or 'sin error'}); "
                   f"inventario reenviado: {despues > antes}",
                   "Modo seguro: el agente registra el comando winget sin ejecutarlo; que la aplicación aparezca en el "
@@ -183,8 +183,8 @@ def main():
         correr_agente(url, datos, solo_mirar)
         c = tec.get(f"/comandos/{id_c}").json()
         estados += [c["estado"]]
-        registrar("ST-05", "RF10, RF15", "Actualización simulada: Pendiente → Entregado → Ejecutado, con aviso",
-                  estados == ["Pendiente", "Ejecutado"] and c["fechaEntrega"] and c["simulado"] and c["desenlaceAviso"] == "CuentaTerminada",
+        registrar("ST-05", "RF10, RF15", "Actualización simulada: Pendiente → Entregado → Simulado, con aviso",
+                  estados == ["Pendiente", "Simulado"] and c["fechaEntrega"] and c["simulado"] and c["desenlaceAviso"] == "CuentaTerminada",
                   f"estados {estados}, entregada {c['fechaEntrega']}, simulada {c['simulado']}, aviso {c['desenlaceAviso']}")
 
         # ------------------------------------------------------------ ST-06 escritorio remoto simulado (RF12)
@@ -194,7 +194,7 @@ def main():
         time.sleep(2)
         c = tec.post(f"/comandos/{id_c}/terminar-sesion").json()
         registrar("ST-06", "RF12", "Sesión remota simulada: el equipo la acepta y el técnico la termina",
-                  activa and c["estado"] == "Ejecutado" and c["inicioSesion"] < c["fechaResultado"],
+                  activa and c["estado"] == "Simulado" and c["inicioSesion"] < c["fechaResultado"],
                   f"sesión activa tras el sondeo: {activa}; inicio {c['inicioSesion']}, fin {c['fechaResultado']}")
 
         # ------------------------------------------------------------ ST-07 formateo y control de acceso (RF11, RNF07)
@@ -206,13 +206,13 @@ def main():
         def ejecutar_ya():
             h = w3.esperar_ventana()
             if h:
-                w3.pulsar(h, "Ejecutar ahora")
+                w3.ejecutar_ahora(h)
 
         correr_agente(url, datos, ejecutar_ya)
         c = admin.get(f"/comandos/{id_c}").json()
         sin_permiso = [tec.get("/usuarios").status_code, tec.put("/umbrales/CPU", json={"advertencia": 70, "critico": 90}).status_code]
         registrar("ST-07", "RF11, RNF07", "Formateo solo con rol Administrador y nombre exacto; funciones exclusivas → 403",
-                  r_tec.status_code == 403 and r_mal.status_code == 422 and c["estado"] == "Ejecutado" and c["simulado"]
+                  r_tec.status_code == 403 and r_mal.status_code == 422 and c["estado"] == "Simulado" and c["simulado"]
                   and sin_permiso == [403, 403],
                   f"Técnico → {r_tec.status_code}; nombre en minúsculas → {r_mal.status_code}; Administrador → {c['estado']} "
                   f"(simulado); Técnico en usuarios/umbrales → {sin_permiso}")

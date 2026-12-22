@@ -11,6 +11,7 @@ SIN_SESION = 0xFFFFFFFF
 WTS_USER_NAME = 5
 ID_ACEPTAR, ID_SI, ID_NO, ID_TIEMPO_AGOTADO = 1, 6, 7, 32000
 MB_OK, MB_YESNO, MB_ICONWARNING, MB_SETFOREGROUND, MB_TOPMOST = 0x0, 0x4, 0x30, 0x10000, 0x40000
+MB_DEFBUTTON2 = 0x100  # «No» como opción por defecto: Enter o Espacio no aceptan la acción
 
 
 def sesion_activa() -> int | None:
@@ -54,7 +55,7 @@ def enviar_mensaje(titulo: str, texto: str, segundos: int, preguntar: bool) -> i
     if sid is None:
         return None
     respuesta = ctypes.c_uint32()
-    estilo = (MB_YESNO if preguntar else MB_OK) | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST
+    estilo = (MB_YESNO | MB_DEFBUTTON2 if preguntar else MB_OK) | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST
     ok = ctypes.windll.wtsapi32.WTSSendMessageW(
         None, sid, titulo, len(titulo) * 2, texto, len(texto) * 2, estilo, max(1, segundos),
         ctypes.byref(respuesta), True)

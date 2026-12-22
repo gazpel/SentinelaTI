@@ -17,7 +17,7 @@ export const METRICAS = {
 }
 
 export const ESTADOS_COMANDO = {
-  Pendiente: 'Pendiente', Entregado: 'Entregado', Ejecutado: 'Ejecutado', Fallido: 'Fallido',
+  Pendiente: 'Pendiente', Entregado: 'Entregado', Ejecutado: 'Ejecutado', Simulado: 'Simulado (sin cambios)', Fallido: 'Fallido',
   Cancelado: 'Cancelado', Expirado: 'Expirado', Denegado: 'Denegado',
 }
 

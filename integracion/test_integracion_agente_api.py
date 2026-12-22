@@ -56,9 +56,9 @@ def test_it02_reinicio_de_punta_a_punta_con_posposicion(api, agente, h_tecnico):
     assert comando(api, h_tecnico, id_c)["estado"] == "Pendiente"
     correr_ordenes(agente)  # sondeo del agente: recibe, avisa, ejecuta (modo seguro) e informa
     c = comando(api, h_tecnico, id_c)
-    assert c["estado"] == "Ejecutado" and c["desenlaceAviso"] == "Pospuesto" and c["fechaEntrega"]
+    assert c["estado"] == "Simulado" and c["desenlaceAviso"] == "Pospuesto" and c["fechaEntrega"]
     [entrada] = bitacora(api, h_tecnico)
-    assert (entrada["descripcion"], entrada["estadoResultante"], entrada["cerrada"]) == ("Reinicio", "Ejecutado", True)
+    assert (entrada["descripcion"], entrada["estadoResultante"], entrada["cerrada"]) == ("Reinicio", "Simulado", True)
     assert entrada["nombreUsuario"] == "Técnico Integración"
 
 
@@ -110,17 +110,17 @@ def test_it04_instalacion_desde_el_catalogo_aparece_en_el_inventario(api, red, t
     siete_zip = next(a for a in api.get("/api/panel/catalogo", headers=h_tecnico).json() if a["nombre"] == "7-Zip")
     id_c = ordenar(api, h_tecnico, id_e, tipo="InstalarApp", idAplicacion=siete_zip["idAplicacion"])
     correr_ordenes(agente)
-    assert comando(api, h_tecnico, id_c)["estado"] == "Ejecutado"
+    assert comando(api, h_tecnico, id_c)["estado"] == "Simulado"  # modo seguro
     assert "7-Zip 24.08 (x64)" in nombres()
     agente.cola.cerrar()
 
 
 def test_it05_actualizacion_del_so_simulada(api, agente, h_tecnico):
-    """RF10: Pendiente → Entregado → Ejecutado (simulado), con aviso, y queda en la bitácora."""
+    """RF10: Pendiente → Entregado → Simulado, con aviso, y queda en la bitácora."""
     id_c = ordenar(api, h_tecnico, id_del_equipo(api, h_tecnico), tipo="ActualizarSO")
     correr_ordenes(agente)
     c = comando(api, h_tecnico, id_c)
-    assert (c["estado"], c["simulado"], c["desenlaceAviso"]) == ("Ejecutado", True, "CuentaTerminada")
+    assert (c["estado"], c["simulado"], c["desenlaceAviso"]) == ("Simulado", True, "CuentaTerminada")
     assert bitacora(api, h_tecnico)[0]["descripcion"] == "Actualización del SO (simulada)"
 
 
@@ -130,7 +130,7 @@ def test_it06_escritorio_remoto_simulado(api, agente, h_tecnico):
     correr_ordenes(agente)
     assert comando(api, h_tecnico, id_c)["sesionActiva"] is True
     r = api.post(f"/api/panel/comandos/{id_c}/terminar-sesion", headers=h_tecnico)
-    assert r.json()["estado"] == "Ejecutado"
+    assert r.json()["estado"] == "Simulado"
     [entrada] = bitacora(api, h_tecnico)
     assert entrada["cerrada"] and entrada["fechaOrden"] <= entrada["fechaResultado"]
 

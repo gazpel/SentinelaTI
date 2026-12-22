@@ -44,6 +44,8 @@ if (-not $Codigo) { throw "Indique el código de enrolamiento con -Codigo." }
 # pywin32 necesita copiar sus DLL junto a pythonservice.exe una vez por instalación de Python.
 & $Python -m pywin32_postinstall -install -quiet 2>$null
 & $Python $modulo --startup auto install
+# Si el agente cae, Windows lo reinicia tras 1, 1 y 5 minutos; el contador vuelve a cero cada 24 h.
+sc.exe failure SentinelaTIAgente reset= 86400 actions= restart/60000/restart/60000/restart/300000 | Out-Null
 
 New-Item -ItemType Directory -Force $datos | Out-Null
 # Solo SYSTEM y Administradores: una cuenta estándar no puede leer el token ni borrar la cola (RNF02).

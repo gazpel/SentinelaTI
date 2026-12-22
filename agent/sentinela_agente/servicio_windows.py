@@ -28,6 +28,7 @@ from sentinela_agente.agente import AgenteSentinela  # noqa: E402
 from sentinela_agente.config import ConfiguracionAgente  # noqa: E402
 
 NOMBRE_SERVICIO = "SentinelaTIAgente"
+log = logging.getLogger("sentinela.agente")
 
 
 def configurar_registro(carpeta: Path) -> None:
@@ -47,9 +48,11 @@ class ServicioSentinela(win32serviceutil.ServiceFramework):
         super().__init__(args)
         self._evento_detener = win32event.CreateEvent(None, 0, 0, None)
         self.agente: AgenteSentinela | None = None
+        self._detencion_pedida = False
 
     def SvcStop(self):
         self.ReportServiceStatus(win32service.SERVICE_STOP_PENDING)
+        self._detencion_pedida = True
         if self.agente:
             self.agente.detener()
         win32event.SetEvent(self._evento_detener)
@@ -59,11 +62,26 @@ class ServicioSentinela(win32serviceutil.ServiceFramework):
         configurar_registro(cfg.carpeta_datos)
         servicemanager.LogMsg(servicemanager.EVENTLOG_INFORMATION_TYPE, servicemanager.PYS_SERVICE_STARTED,
                               (self._svc_name_, ""))
-        self.agente = AgenteSentinela(cfg)
-        hilo = threading.Thread(target=self.agente.iniciar, daemon=True)
+        hilo = threading.Thread(target=self._correr_agente, args=(cfg,), daemon=True)
         hilo.start()
         win32event.WaitForSingleObject(self._evento_detener, win32event.INFINITE)
         hilo.join(timeout=30)
+        if not self._detencion_pedida:
+            # El agente terminó sin que nadie lo pidiera. Salir sin avisar «detenido» hace que Windows lo
+            # considere una caída y lo reinicie (acciones de recuperación de instalar_servicio.ps1).
+            logging.shutdown()
+            os._exit(1)
+
+    def _correr_agente(self, cfg: ConfiguracionAgente) -> None:
+        """El servicio nunca debe quedar «En ejecución» con el agente muerto."""
+        try:
+            self.agente = AgenteSentinela(cfg)
+            if not self._detencion_pedida:
+                self.agente.iniciar()
+        except BaseException:  # incluye SystemExit: falta el código de enrolamiento
+            log.critical("El agente terminó de forma inesperada", exc_info=True)
+        finally:
+            win32event.SetEvent(self._evento_detener)
 
 
 if __name__ == "__main__":

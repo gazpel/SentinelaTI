@@ -153,6 +153,7 @@ def test_cp32_orden_de_reinicio_en_modo_seguro_informa_resultado(agente, servido
         hilo.join()
     assert servidor.resultados["c1"]["exito"] is True
     assert "Modo seguro" in servidor.resultados["c1"]["mensaje"]
+    assert servidor.resultados["c1"]["simulado"] is True  # el panel no debe mostrarla como ejecutada
 
 
 @pytest.mark.parametrize("modo, bandera", [("Reiniciar", "/r"), ("Apagar", "/s")])
@@ -162,7 +163,7 @@ def test_cp32b_reinicio_real_llama_a_shutdown(monkeypatch, modo, bandera):
     ejecutor = EjecutorReinicioApagado(acciones_reales=True, ejecutar_proceso=lambda args, **kw: (
         llamadas.append(args) or type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()))
     r = ejecutor.ejecutar(OrdenComando("c", TipoAccion.REINICIAR_APAGAR, {"modo": modo}, True))
-    assert r.exito and llamadas[0][:2] == ["shutdown", bandera]
+    assert r.exito and not r.simulado and llamadas[0][:2] == ["shutdown", bandera]
 
 
 def test_cp32c_fallo_de_shutdown_se_informa_como_fallido(monkeypatch):

@@ -24,7 +24,7 @@ def esperar_ventana(segundos: float = 60) -> int | None:
     fin = time.monotonic() + segundos
     while time.monotonic() < fin:
         hwnd = buscar()
-        if hwnd and len(botones(hwnd)) == 2:  # ya terminó de crearse
+        if hwnd and botones(hwnd).get("Ejecutar ahora", (0, False))[1]:  # ya pasó el bloqueo inicial
             time.sleep(0.5)  # deja que termine de dibujarse
             return hwnd
         time.sleep(0.2)
@@ -64,6 +64,17 @@ def botones(hwnd: int) -> dict[str, tuple[int, bool]]:
     except win32gui.error:
         return {}  # la ventana se cerró mientras se recorría
     return encontrados
+
+
+def ejecutar_ahora(hwnd: int) -> None:
+    """Pulsa «Ejecutar ahora» y lo confirma cuando el segundo botón se habilita."""
+    pulsar(hwnd, "Ejecutar ahora")
+    fin = time.monotonic() + 5
+    while time.monotonic() < fin:
+        if botones(hwnd).get("Sí, ejecutar ahora", (0, False))[1]:
+            pulsar(hwnd, "Sí, ejecutar ahora")
+            return
+        time.sleep(0.1)
 
 
 def pulsar(hwnd: int, texto: str) -> None:

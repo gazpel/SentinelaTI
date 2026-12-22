@@ -65,7 +65,7 @@ class ServicioAcciones:
             raise DatosInvalidos("La orden no es una sesión de escritorio remoto.")
         self._transicion(comando.terminar_sesion)
         self.comandos.guardar(comando)
-        self.bitacora.cerrar_entrada(comando, EstadoComando.EJECUTADO)
+        self.bitacora.cerrar_entrada(comando, comando.estado)
         return comando
 
     def obtener(self, s: Sesion, id_comando: str) -> Comando:

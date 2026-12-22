@@ -108,7 +108,7 @@ def test_cp48_instalacion_silenciosa_con_winget(monkeypatch):
     monkeypatch.setattr("sentinela_agente.ejecutores.platform.system", lambda: "Windows")
     llamadas = []
     r = EjecutorInstalacion(True, proceso(llamadas=llamadas)).ejecutar(INSTALAR_7ZIP)
-    assert r.exito and r.mensaje == "7-Zip instalada."
+    assert r.exito and not r.simulado and r.mensaje == "7-Zip instalada."
     args = llamadas[0]
     assert args[:5] == ["winget", "install", "--id", "7zip.7zip", "--exact"]
     assert "--silent" in args and "--disable-interactivity" in args  # «sin intervención del usuario final»
@@ -117,7 +117,7 @@ def test_cp48_instalacion_silenciosa_con_winget(monkeypatch):
 def test_cp48b_modo_seguro_no_instala():
     llamadas = []
     r = EjecutorInstalacion(False, proceso(llamadas=llamadas)).ejecutar(INSTALAR_7ZIP)
-    assert r.exito and "Modo seguro" in r.mensaje and llamadas == []
+    assert r.exito and r.simulado and "Modo seguro" in r.mensaje and llamadas == []
 
 
 @pytest.mark.parametrize("ejecutar, esperado", [
@@ -269,13 +269,13 @@ def test_cp53_ejecutor_simulado_no_toca_el_equipo(tipo, mensaje):
     e = EjecutorSimulado()
     assert e.soporta(tipo) and not e.soporta(TipoAccion.INSTALAR_APP)
     r = e.ejecutar(OrdenComando("c", tipo, {}, simulado=True))
-    assert r.exito and mensaje in r.mensaje
+    assert r.exito and r.simulado and mensaje in r.mensaje
 
 
 def test_contrato_json_del_resultado():
     from sentinela_agente.modelo import ResultadoEjecucion
     assert json.loads(json.dumps(ResultadoEjecucion(True, None, DesenlaceAviso.POSPUESTO).a_json())) == {
-        "exito": True, "mensaje": None, "desenlaceAviso": "Pospuesto"}
+        "exito": True, "mensaje": None, "simulado": False, "desenlaceAviso": "Pospuesto"}
 
 
 # ---------------------------------------------------------------- CP-54: ventana W3 en un proceso propio (DEF-03)
@@ -303,6 +303,7 @@ def test_cp54b_si_la_ventana_falla_se_respeta_la_cuenta_regresiva(fallo):
 
 
 @windows
+@pytest.mark.ventanas
 def test_cp54c_la_ventana_mostrada_desde_un_hilo_no_cierra_el_proceso():
     """Regresión de DEF-03: el agente muestra el aviso desde el hilo de cada orden; con la ventana en el
     mismo proceso, este terminaba con «Tcl_AsyncDelete» (código 3)."""
@@ -320,6 +321,15 @@ def test_cp54c_la_ventana_mostrada_desde_un_hilo_no_cierra_el_proceso():
 
 # ---------------------------------------------------------------- CP-55: botones accesibles del aviso (DEF-04)
 
+def _botones(h):
+    import win32gui
+    botones = {}
+    win32gui.EnumChildWindows(h, lambda c, _: botones.__setitem__(
+        win32gui.GetWindowText(c), (c, bool(win32gui.IsWindowEnabled(c))))
+        if win32gui.GetClassName(c).lower() == "button" else None, None)
+    return botones
+
+
 def _abrir_ventana(*extra):
     import win32gui
     from sentinela_agente.ventana_aviso import TITULO_VENTANA
@@ -330,18 +340,16 @@ def _abrir_ventana(*extra):
         ventanas = []
         win32gui.EnumWindows(lambda h, _: ventanas.append(h) if win32gui.GetWindowText(h) == TITULO_VENTANA else None, None)
         for h in ventanas:
-            botones = {}
-            win32gui.EnumChildWindows(h, lambda c, _: botones.__setitem__(
-                win32gui.GetWindowText(c), (c, bool(win32gui.IsWindowEnabled(c))))
-                if win32gui.GetClassName(c).lower() == "button" else None, None)
+            botones = _botones(h)
             if len(botones) == 2:
-                return proc, botones
+                return proc, h, botones
         time.sleep(0.2)
     proc.kill()
     pytest.fail("la ventana W3 no apareció")
 
 
 @windows
+@pytest.mark.ventanas
 @pytest.mark.parametrize("extra, boton, esperado, botones_esperados", [
     ((), "Ejecutar ahora", "EjecutarAhora", {"Ejecutar ahora": True, "Posponer 30 minutos": True}),
     ((), "Posponer 30 minutos", "Pospuesto", {"Ejecutar ahora": True, "Posponer 30 minutos": True}),
@@ -350,9 +358,17 @@ def _abrir_ventana(*extra):
 def test_cp55_botones_del_aviso_con_texto_accesible_y_operables(extra, boton, esperado, botones_esperados):
     import win32con
     import win32gui
-    proc, botones = _abrir_ventana(*extra)
-    assert {t: e for t, (_, e) in botones.items()} == botones_esperados
+    proc, h, botones = _abrir_ventana(*extra)
+    assert not any(e for _, e in botones.values())  # recién aparecida, no acepta clics
+    win32gui.PostMessage(botones[boton][0], win32con.BM_CLICK, 0, 0)
+    time.sleep(3.5)
+    assert {t: e for t, (_, e) in _botones(h).items()} == botones_esperados  # el clic temprano no hizo nada
     win32gui.PostMessage(botones[boton][0], win32con.BM_CLICK, 0, 0)  # un botón deshabilitado lo ignora
+    if boton == "Ejecutar ahora":
+        time.sleep(1.5)
+        confirmacion = _botones(h)
+        assert {t: e for t, (_, e) in confirmacion.items()} == {"Volver": True, "Sí, ejecutar ahora": True}
+        win32gui.PostMessage(confirmacion["Sí, ejecutar ahora"][0], win32con.BM_CLICK, 0, 0)
     salida, _ = proc.communicate(timeout=60)
     assert salida.strip() == esperado
 

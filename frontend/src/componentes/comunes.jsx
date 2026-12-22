@@ -9,7 +9,7 @@ export function EtiquetaEstado({ estado }) {
 }
 
 export function EtiquetaComando({ estado }) {
-  const clase = { Ejecutado: 'ok', Fallido: 'crit', Denegado: 'crit', Expirado: 'desc', Cancelado: 'desc' }[estado] ?? 'adv'
+  const clase = { Ejecutado: 'ok', Fallido: 'crit', Denegado: 'crit', Simulado: 'desc', Expirado: 'desc', Cancelado: 'desc' }[estado] ?? 'adv'
   return <span className={`estado chico ${clase}`}>{ESTADOS_COMANDO[estado] ?? estado}</span>
 }
 

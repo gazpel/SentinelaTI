@@ -91,9 +91,10 @@ class ResultadoEjecucion:
     exito: bool
     mensaje: str | None = None
     desenlace_aviso: DesenlaceAviso | None = None  # RF15: se informa junto con el resultado
+    simulado: bool = False  # la orden se recibió, pero el equipo no se modificó
 
     def a_json(self) -> dict:
-        return {"exito": self.exito, "mensaje": self.mensaje,
+        return {"exito": self.exito, "mensaje": self.mensaje, "simulado": self.simulado,
                 "desenlaceAviso": self.desenlace_aviso.value if self.desenlace_aviso else None}
 
 
